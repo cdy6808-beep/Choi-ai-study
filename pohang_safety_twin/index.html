@@ -2011,9 +2011,17 @@ function drawFlare(dt){const day=sky.material.uniforms.sc.value>.5&&ST.started;l
  const sx=(_sp.x*.5+.5)*100,sy=(-_sp.y*.5+.5)*100;FLR.forEach((el,i)=>{const t=+el.dataset.t;el.style.left=(sx+(50-sx)*t)+'%';el.style.top=(sy+(50-sy)*t)+'%';});}
 
 /* ---------- 실사 에셋(Poly Haven CC0): 실제 하늘 HDRI 조명 · 스캔 콘크리트 · 아스팔트 — 실패하면 기존 절차적 재질 유지 ---------- */
-{const PH='https://dl.polyhaven.org/file/ph-assets/',RES=hiQ?'2k':'1k',TL=new THREE.TextureLoader();TL.setCrossOrigin('anonymous');
+{/* 같은 폴더의 tex/ (사이트·Claude 페이지에 함께 올린 사본)를 먼저 쓰고, 없으면 Poly Haven 원본 주소에서 받음. 파일을 더블클릭해 열 때(file://)는 원본 주소만 사용 */
+ const PHR='https://dl.polyhaven.org/file/ph-assets/',PHL=/^https?:$/.test(location.protocol)?'tex/':null,RES=hiQ?'2k':'1k',TL=new THREE.TextureLoader();TL.setCrossOrigin('anonymous');
  const an=R.capabilities.getMaxAnisotropy();
- const tx=(id,kind,srgb,rep)=>new Promise((ok,no)=>TL.load(`${PH}Textures/jpg/${RES}/${id}/${id}_${kind}_${RES}.jpg`,t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=an;if(srgb)t.encoding=THREE.sRGBEncoding;if(rep)t.repeat.copy(rep);ok(t);},undefined,no));
+ const ld=(p,on,no)=>{const go=(i)=>{const b=[PHL,PHR].filter(Boolean)[i];if(!b){no&&no();return;}TL.load(b+p,on,undefined,()=>go(i+1));};go(0);};
+ const tx=(id,kind,srgb,rep)=>new Promise((ok,no)=>ld(`Textures/jpg/${RES}/${id}/${id}_${kind}_${RES}.jpg`,t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=an;if(srgb)t.encoding=THREE.sRGBEncoding;if(rep)t.repeat.copy(rep);ok(t);},no));
+ /* tex/ 의 하늘 HDRI 사본: RGBE를 PNG에 담음(왼쪽 절반 RGB, 오른쪽 절반 지수) → 반정밀도 실수 텍스처로 복원 */
+ const rgbePng=()=>new Promise((ok,no)=>{const TH=THREE.DataUtils&&THREE.DataUtils.toHalfFloat;if(!PHL||!TH||!R.capabilities.isWebGL2){no();return;}const im=new Image();im.onerror=no;
+  im.onload=()=>{try{const IW=im.width,W=IW/2,H=im.height,c=document.createElement('canvas');c.width=IW;c.height=H;const g=c.getContext('2d');g.drawImage(im,0,0);const d=g.getImageData(0,0,IW,H).data,f=new Uint16Array(W*H*4),one=TH(1);
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const a=(y*IW+x)*4,e=d[(y*IW+x+W)*4],s=e?Math.pow(2,e-136):0,o=(y*W+x)*4;f[o]=TH((d[a]+.5)*s);f[o+1]=TH((d[a+1]+.5)*s);f[o+2]=TH((d[a+2]+.5)*s);f[o+3]=one;}
+   const t=new THREE.DataTexture(f,W,H,THREE.RGBAFormat,THREE.HalfFloatType);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.flipY=true;t.encoding=THREE.LinearEncoding;t.needsUpdate=true;ok(t);}catch(e){no(e);}};
+  im.src=PHL+'HDRIs/hdr/1k/industrial_sunset_puresky_1k.rgbe.png';});
  const set=async(id,rep,kinds)=>{const [d,n,r]=await Promise.all([tx(id,'diff',true,rep),tx(id,'nor_gl',false,rep),tx(id,kinds||'rough',false,rep)]);return{d,n,r};};
  /* 타일 반복 가리기: 기존 절차적 콘크리트를 4배 큰 스케일로 겹쳐 얼룩·색 변화를 줌 */
  const antiTile=(m,k)=>{m.onBeforeCompile=sh=>{sh.uniforms.tVar={value:concrete};
@@ -2035,9 +2043,10 @@ function drawFlare(dt){const day=sky.material.uniforms.sc.value>.5&&ST.started;l
    m.color.set(0xb8b8b8);Object.assign(m,{map,normalMap:nm,roughnessMap:rm,roughness:1,metalness:0});m.normalScale.set(1.2,1.2);m.needsUpdate=true;}
   rethumb();}).catch(()=>{});
  /* 실제 노을 산업단지 하늘 HDRI → 반사·간접광(PMREM). 하늘 돔·안개·태양광은 기존 연출 유지 */
- if(THREE.RGBELoader){new THREE.RGBELoader().setDataType(R.capabilities.isWebGL2?THREE.HalfFloatType:THREE.UnsignedByteType).setCrossOrigin('anonymous')
-  .load(`${PH}HDRIs/hdr/1k/industrial_sunset_puresky_1k.hdr`,t=>{try{const pm=new THREE.PMREMGenerator(R);const env=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose();
-   const old=scene.environment;scene.environment=env;if(old)old.dispose();hemi.intensity*=.7;rethumb();}catch(e){}},undefined,()=>{});}
+ const useEnv=t=>{try{const pm=new THREE.PMREMGenerator(R);const env=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose();
+   const old=scene.environment;scene.environment=env;if(old)old.dispose();hemi.intensity*=.7;rethumb();}catch(e){}};
+ rgbePng().then(useEnv).catch(()=>{if(THREE.RGBELoader){new THREE.RGBELoader().setDataType(R.capabilities.isWebGL2?THREE.HalfFloatType:THREE.UnsignedByteType).setCrossOrigin('anonymous')
+  .load(`${PHR}HDRIs/hdr/1k/industrial_sunset_puresky_1k.hdr`,useEnv,undefined,()=>{});}});
  let rtT=0;function rethumb(){clearTimeout(rtT);rtT=setTimeout(()=>{if(!ST.started)requestAnimationFrame(makeThumbs);},400);}}
 scene.add(sun.target);
 {const h=location.hash.slice(1);if(h.startsWith('m-')&&ALL().some(m=>m.id===h.slice(2)))renderDetail(h.slice(2));else renderHub();}
