@@ -29,6 +29,8 @@
 | :--- | :--- |
 | `index.html` | 프로그램 전체 (HTML + CSS + JavaScript 단일 파일) |
 | `README.md` | 이 설명서 |
+| `단일파일_v7.html` | 텍스처를 모두 안에 넣은 파일 하나짜리 버전(약 5MB) — 휴대폰으로 보내 바로 열기용. 고칠 때는 `index.html`을 고친 뒤 다시 만들기 |
+| `wear_compare.jpg` | v7 요소별 마모 적용 전/후 비교 이미지 |
 | `tex/` | 실사 텍스처·하늘 HDRI 사본 (Poly Haven, CC0) — 사이트로 올릴 때 `index.html`과 함께 올리기 |
 
 ## 🛠 수정 · 관리 요령
