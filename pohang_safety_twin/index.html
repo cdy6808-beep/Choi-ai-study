@@ -300,26 +300,29 @@ const DET={};
  const jh=hcan(256,(g,s)=>{for(let y=0;y<s;y++){const v=128+Math.sin(y/s*Math.PI*2*6)*60;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y,s,1);}blobs(g,s,[20],.06);});DET.jN=toN(jh,2.5);
  const gm=hcan(256,(g,s)=>{g.fillStyle='#000';g.fillRect(0,0,s,s);g.fillStyle='#fff';for(let x=0;x<s;x+=16)g.fillRect(x,0,6,s);for(let y=0;y<s;y+=32)g.fillRect(0,y,s,4);});DET.gA=toT(gm);}
 /* ---------- 재질 ---------- */
+/* 요소별 실사 마모 대상 표시(재질 → 종류) — 텍스처를 받은 뒤 아래 '요소별 실사 마모'에서 적용 */
+const WEAR=new Map(),wearTag=(m,k)=>(WEAR.set(m,k),m);
 const S=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:.6,roughness:.4,envMapIntensity:.55},o||{}));
 const mat={
  floor:new THREE.MeshStandardMaterial({map:concrete,roughness:1,metalness:0,normalMap:DET.cN,normalScale:new THREE.Vector2(.9,.9),roughnessMap:DET.cR}),
- grate:new THREE.MeshStandardMaterial({map:grate,roughness:.72,metalness:.35,alphaMap:DET.gA,alphaTest:.5,side:THREE.DoubleSide,normalMap:DET.pN,normalScale:new THREE.Vector2(.3,.3),envMapIntensity:.4}),
- pipe:S(0xffffff,{map:paintT('#9aa3a8',40),metalness:.35,roughness:.5}),
- bypass:S(0xffffff,{map:paintT('#a19c90',30),metalness:.3,roughness:.55}),
- steel:S(0xb9c0c6,{metalness:.8,roughness:.32}),
+ grate:wearTag(new THREE.MeshStandardMaterial({map:grate,roughness:.72,metalness:.35,alphaMap:DET.gA,alphaTest:.5,side:THREE.DoubleSide,normalMap:DET.pN,normalScale:new THREE.Vector2(.3,.3),envMapIntensity:.4}),'grate'),
+ pipe:wearTag(S(0xffffff,{map:paintT('#9aa3a8',40),metalness:.35,roughness:.5}),'pipe'),
+ bypass:wearTag(S(0xffffff,{map:paintT('#a19c90',30),metalness:.3,roughness:.55}),'pipe'),
+ steel:wearTag(S(0xb9c0c6,{metalness:.8,roughness:.32}),'bare'),
  dark:S(0x4a5158,{metalness:.7,roughness:.45}),
- valve:S(0x2e5a87,{metalness:.25,roughness:.5}),
- wheel:S(0xb3261e,{metalness:.3,roughness:.45}),
+ valve:wearTag(S(0x2e5a87,{metalness:.25,roughness:.5}),'cast'),
+ wheel:wearTag(S(0xb3261e,{metalness:.3,roughness:.45}),'grip'),
  act:S(0xd8dee3,{metalness:.15,roughness:.55}),
  pos:S(0x7d93a8,{metalness:.2,roughness:.5}),
- yellow:S(0xf2b705,{metalness:.1,roughness:.6}),
- beam:S(0xffffff,{map:paintT('#6f7a52',60),metalness:.4,roughness:.6}),
+ yellow:wearTag(S(0xf2b705,{metalness:.1,roughness:.6}),'rail'),
+ beam:wearTag(S(0xffffff,{map:paintT('#6f7a52',60),metalness:.4,roughness:.6}),'struct'),
  oil:new THREE.MeshStandardMaterial({color:0x14110c,roughness:.05,metalness:.2,transparent:true,opacity:.92}),
  hose:S(0xe8c21a,{metalness:0,roughness:.7}),
  tag:new THREE.MeshStandardMaterial({color:0xd62b1f,roughness:.6,side:THREE.DoubleSide}),
  lock:S(0xc8a24a,{metalness:.8,roughness:.3}),
  tank:S(0xc9c4ba,{metalness:.5,roughness:.5}),
- far:new THREE.MeshStandardMaterial({map:paintT('#8c8780',40),roughness:.75,metalness:.35})
+ far:wearTag(new THREE.MeshStandardMaterial({map:paintT('#8c8780',40),roughness:.75,metalness:.35}),'tank'),
+ tread:wearTag(S(0x8e9499,{metalness:.7,roughness:.42}),'tread')
 };
 const mk=(geo,m,x,y,z,parent,shadow=true)=>{const o=new THREE.Mesh(geo,m);o.position.set(x||0,y||0,z||0);if(shadow){o.castShadow=true;o.receiveShadow=true;}(parent||scene).add(o);return o;};
 const cylX=(r,l,s=32)=>new THREE.CylinderGeometry(r,r,l,s).rotateZ(Math.PI/2);
@@ -394,7 +397,7 @@ const yel=S(0xf2b705,{metalness:.3,roughness:.5});
 const crane=new THREE.Group();crane.position.copy(CB);scene.add(crane);
 /* 카고 크레인 트럭(3축 · 텔레스코픽 붐 · 아웃트리거) — 실차 비례 */
 const beaconM=new THREE.MeshStandardMaterial({color:0xffa000,emissive:0xff8800,emissiveIntensity:1});
-const CPM=(c,o)=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,metalness:.15,roughness:.38,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:.8},o||{}));
+const CPM=(c,o)=>wearTag(new THREE.MeshPhysicalMaterial(Object.assign({color:c,metalness:.15,roughness:.38,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:.8},o||{})),'crane');
 const cW=CPM(0xf1f3f4),cBl=CPM(0x1f4fd6),cGl=new THREE.MeshStandardMaterial({color:0x101a22,metalness:.9,roughness:.04,envMapIntensity:1.4,transparent:true,opacity:.92}),
  rub=S(0x1b1b1c,{metalness:0,roughness:.9}),chr=S(0xdfe4e8,{metalness:1,roughness:.12}),frm=S(0x1d2126,{metalness:.5,roughness:.55}),blk=S(0x2a2d31,{metalness:.2,roughness:.7}),
  lamp=new THREE.MeshStandardMaterial({color:0xfff6e0,emissive:0xfff1cc,emissiveIntensity:.6,roughness:.1}),tl=new THREE.MeshStandardMaterial({color:0x9a0c08,emissive:0x600000,emissiveIntensity:.5,roughness:.2});
@@ -1028,7 +1031,7 @@ const fl=(f,lo,hi)=>Math.max(lo,Math.min(hi,f));
  const fillG=new THREE.Group();scene.add(fillG);for(let i=0;i<4;i++)mk(new THREE.BoxGeometry(5,.38,1.8),S(0x5d7d8c,{metalness:.1,roughness:.9}),ox,.3+i*.46,-4.7,fillG);
  const lamp=new THREE.PointLight(0xffd9a0,.6,7);lamp.position.set(ox,4,-3);
  OBS.push([ox-3.15,ox+3.15,-6.15,-5.85],[ox-3.15,ox-2.85,-6.15,.15],[ox+2.85,ox+3.15,-6.15,.15],[ox-3.15,ox-.82,-.15,.15],[ox+.82,ox+3.15,-.15,.15],[ox-2.5,ox+2.5,-5.6,-3.8]);
- const yp=S(0xe8c21a,{metalness:.4,roughness:.5});
+ const yp=wearTag(S(0xe8c21a,{metalness:.4,roughness:.5}),'pipe');
  runX(ox-11,ox-6.85,1.2,-3,.09,yp);runX(ox-6.15,ox-3.1,1.2,-3,.09,yp);
  gate('n2v','질소 공급 밸브 N2-07',ox-6.5,1.2,-3,.09,false);addPick(VALVES.n2v.g);
  plate('N₂ 질소  ▶',.9,.2,'#e8c21a','#111',ox-8.6,1.2,-2.9);
@@ -1132,7 +1135,7 @@ const fl=(f,lo,hi)=>Math.max(lo,Math.min(hi,f));
  for(const x of[-8,-3,3])plate('배관 밟지 마시오',1.1,.24,'#c81e1e','#fff',ox+x,.9,-1.2);
  for(const x of[-8,-3,3])mk(new THREE.BoxGeometry(.04,.9,.04),mat.dark,ox+x,.45,-1.22);
  const BX=ox+7;
- for(let i=0;i<5;i++){const h=(i+1)*.18;mk(new THREE.BoxGeometry(1.6,.04,.16),mat.grate,BX,h,-.55-(i+.5)*.15,pg);mk(new THREE.BoxGeometry(1.6,.04,.16),mat.grate,BX,h,-3.45+(i+.5)*.15,pg);}
+ for(let i=0;i<5;i++){const h=(i+1)*.18;mk(new THREE.BoxGeometry(1.6,.04,.16),mat.tread,BX,h,-.55-(i+.5)*.15,pg);mk(new THREE.BoxGeometry(1.6,.04,.16),mat.tread,BX,h,-3.45+(i+.5)*.15,pg);}
  mk(new THREE.BoxGeometry(1.6,.05,1.6),mat.grate,BX,.9,-2,pg);
  for(const x of[BX-.82,BX+.82]){bar(V3(x,1.0,-.5),V3(x,1.9,-1.3),.03,mat.yellow,scene);bar(V3(x,1.9,-1.3),V3(x,1.9,-2.7),.03,mat.yellow,scene);bar(V3(x,1.9,-2.7),V3(x,1.0,-3.5),.03,mat.yellow,scene);for(const z of[-.5,-1.3,-2.7,-3.5])bar(V3(x,z<-1&&z>-3?.9:0,z),V3(x,z<-1&&z>-3?1.9:1.0,z),.03,mat.yellow,scene);}
  plate('작업 통로 →',1,.22,'#1f6fb2','#fff',BX-1.4,1.3,-.5);mk(new THREE.BoxGeometry(.04,1.3,.04),mat.dark,BX-1.4,.65,-.52);
@@ -1370,7 +1373,7 @@ $('bHelp').onclick=()=>$('help').style.display='grid';$('bSnd').onclick=()=>{MUT
  const lock=new THREE.Group();lock.position.set(ox-5,0,7.6);scene.add(lock);mk(new THREE.BoxGeometry(1.4,1.9,.5),S(0x5d7d8c,{metalness:.3}),0,.95,0,lock);plate('보호구함',1,.22,'#111','#f2b705',0,1.65,.26,0,lock);OBS.push([ox-5.75,ox-4.25,7.3,7.9]);
  const moto=new THREE.Group();moto.position.set(ox-8.5,0,8);scene.add(moto);for(const x of[-.6,.6])mk(cylZ(.32,.12,18),mat.dark,x,.32,0,moto);mk(new THREE.BoxGeometry(1.2,.35,.3),S(0xb3261e,{metalness:.5}),0,.7,0,moto);mk(new THREE.BoxGeometry(.5,.12,.32),mat.dark,-.15,.92,0,moto);OBS.push([ox-9.2,ox-7.8,7.75,8.25]);
  const bus=new THREE.Group();bus.position.set(ox+8,0,7.8);scene.add(bus);mk(new THREE.BoxGeometry(.08,2.4,.08),mat.dark,0,1.2,0,bus);plate('통근버스 승강장',1.4,.3,'#1f6fb2','#fff',0,2.3,.05,0,bus);
- function truck(col){const g=new THREE.Group();const bc=new THREE.MeshPhysicalMaterial({color:col,metalness:.2,roughness:.4,clearcoat:.8,clearcoatRoughness:.2}),
+ function truck(col){const g=new THREE.Group();const bc=wearTag(new THREE.MeshPhysicalMaterial({color:col,metalness:.2,roughness:.4,clearcoat:.8,clearcoatRoughness:.2}),'crane'),
    gl=new THREE.MeshStandardMaterial({color:0x101a22,metalness:.9,roughness:.05,envMapIntensity:1.3}),fr=S(0x1d2126,{metalness:.5,roughness:.55}),
    bed=S(0xffffff,{map:paintT('#6b6e70',90),metalness:.5,roughness:.6}),rub=S(0x1b1b1c,{metalness:0,roughness:.9}),chr=S(0xd5dade,{metalness:1,roughness:.15});
   /* 섀시 */
@@ -1497,7 +1500,7 @@ const arrow=new THREE.Group();scene.add(arrow);arrow.visible=false;
 const _bb=new THREE.Box3(),_v=new THREE.Vector3();
 /* ---------- 후판 가속냉각(ACC) 냉각수 계통 — 설비 운전 훈련 ---------- */
 {const ox=880,X=v=>ox+v;zoneBase(ox,'후판 가속냉각(ACC) 설비');
- const wP=S(0xffffff,{map:paintT('#3f7d9c',45),metalness:.35,roughness:.55}),wS=S(0xffffff,{map:paintT('#4c8fae',35),metalness:.35,roughness:.5});
+ const wP=wearTag(S(0xffffff,{map:paintT('#3f7d9c',45),metalness:.35,roughness:.55}),'pipe'),wS=wearTag(S(0xffffff,{map:paintT('#4c8fae',35),metalness:.35,roughness:.5}),'pipe');
  const hot=new THREE.MeshStandardMaterial({color:0x3a2a22,emissive:0xff5a10,emissiveIntensity:1.2,metalness:.6,roughness:.5});
  /* 압연 라인 · 롤러 테이블 */
  const rolls=[];for(let x=-12.6;x<=12.6;x+=.9){const r=mk(cylZ(.16,3.0,16),mat.steel,X(x),.74,-7);rolls.push(r);}
@@ -1586,7 +1589,7 @@ const _bb=new THREE.Box3(),_v=new THREE.Vector3();
  runY(1.25,1.62,X(-1.55),-2.85,.02,mat.steel);const airU=ball('acc_airU','상부 라지밸브 계장공기 차단밸브',X(-1.55),1.68,-2.85);airU.open=airU.target=1;
  /* 횡단 계단 + 플랫폼(헤더 압력계) */
  const SH=1.5,stG=new THREE.Group();scene.add(stG);
- for(let i=0;i<8;i++)mk(new THREE.BoxGeometry(1.2,.05,.2),mat.grate,X(SX),(i+1)*SH/8-.02,.6-(i+.5)*1.5/8,stG);
+ for(let i=0;i<8;i++)mk(new THREE.BoxGeometry(1.2,.05,.2),mat.tread,X(SX),(i+1)*SH/8-.02,.6-(i+.5)*1.5/8,stG);
  mk(new THREE.BoxGeometry(1.2,.06,3.5),mat.grate,X(SX),SH-.03,-2.65,stG);
  const bar=(a,b,rr,m)=>{const d=new THREE.Vector3().subVectors(b,a),Ln=d.length(),o=mk(new THREE.CylinderGeometry(rr,rr,Ln,8),m,0,0,0,stG);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o;};
  const V3=(a,b,c)=>new THREE.Vector3(a,b,c);
@@ -1625,7 +1628,7 @@ const _bb=new THREE.Box3(),_v=new THREE.Vector3();
  /* 공구함(랜턴) */
  const tb=new THREE.Group();tb.position.set(X(6.5),0,1.4);scene.add(tb);mk(new THREE.BoxGeometry(.8,1.2,.4),S(0xb3261e,{metalness:.3}),0,.6,0,tb);plate('공구함 · 휴대용 랜턴',.78,.14,'#fff','#b3261e',0,1.1,.21,0,tb);OBS.push([X(6.05),X(6.95),1.15,1.65]);
  /* 천장크레인(예비 롤 인양) */
- const crG=new THREE.Group();scene.add(crG);const yel=S(0xf2b705,{metalness:.35,roughness:.5});
+ const crG=new THREE.Group();scene.add(crG);const yel=wearTag(S(0xf2b705,{metalness:.35,roughness:.5}),'crane');
  for(const z of[-9.6,9.6]){mk(new THREE.BoxGeometry(26,.4,.4),mat.dark,ox,7.4,z);for(const x of[-12.6,12.6]){mk(new THREE.BoxGeometry(.35,7.4,.35),mat.beam,X(x),3.7,z);OBS.push([X(x)-.2,X(x)+.2,z-.2,z+.2]);}}
  const bridge=new THREE.Group();scene.add(bridge);mk(new THREE.BoxGeometry(.7,.8,19.4),yel,0,7.9,0,bridge);const trol=mk(new THREE.BoxGeometry(1.2,.5,1.2),yel,0,7.3,5,bridge);
  const cab2=mk(new THREE.CylinderGeometry(.015,.015,1,6),mat.dark,0,0,0,bridge);
@@ -1780,7 +1783,7 @@ function updArrow(now){arrow.visible=false;MMT=null;if(!ST.started||ST.ended||ST
  const nose=S(0xf2b705,{metalness:.2,roughness:.7});
  stairG.children.slice().forEach(o=>{if(!o.isMesh)return;const gp=o.geometry.parameters||{};
   if(o.geometry.type==='CylinderGeometry'&&o.material===mat.beam&&gp.radiusTop===.035){o.geometry=new THREE.BoxGeometry(.04,gp.height,.2);}
-  else if(o.geometry.type==='BoxGeometry'&&o.material===mat.grate&&Math.abs(gp.depth-.22)<.01){for(const s of[-1,1])mk(new THREE.BoxGeometry(gp.width,.012,.035),nose,0,.026,s*.093,o,false);}});
+  else if(o.geometry.type==='BoxGeometry'&&o.material===mat.grate&&Math.abs(gp.depth-.22)<.01){o.material=mat.tread;for(const s of[-1,1])mk(new THREE.BoxGeometry(gp.width,.012,.035),nose,0,.026,s*.093,o,false);}});
  /* 핸드레일 지주 하단 베이스 플레이트 */
  for(const x of[SX-.62,SX+.62])for(const z of[2.55,-2.55])mk(new THREE.BoxGeometry(.14,.012,.14),mat.dark,x,.006,z,stairG);
  /* 공장 건물 벽: 골강판(리브) 외장 · H형강 기둥 · 창호 띠 · 물받이 · 셔터 — 큰 도장 벽 자동 */
@@ -2042,6 +2045,62 @@ function drawFlare(dt){const day=sky.material.uniforms.sc.value>.5&&ST.started;l
    map=T.d.clone(),nm=T.n.clone(),rm=T.r.clone();for(const t of[map,nm,rm]){t.repeat.copy(rp);t.needsUpdate=true;}
    m.color.set(0xb8b8b8);Object.assign(m,{map,normalMap:nm,roughnessMap:rm,roughness:1,metalness:0});m.normalScale.set(1.2,1.2);m.needsUpdate=true;}
   rethumb();}).catch(()=>{});
+ /* ---------- 요소별 실사 마모: 배관·밸브·핸드휠·난간·철골·그레이팅·계단·크레인·탱크 ----------
+    각 재질의 도장 색은 그대로 두고, 실제 사진(Poly Haven CC0)에서 뽑은 녹·얼룩·요철을 '월드 좌표'로 입혀
+    크기가 다른 물체에도 같은 밀도로 붙게 함. 요소마다 그럴듯한 위치에 마모가 생기도록 규칙을 다르게 줌:
+    배관·탱크·철골 = 아래쪽·바닥 근처·세로 녹물 줄, 밸브 주물 = 거친 주물 요철 + 페인트 떨어짐,
+    핸드휠·난간 = 손 닿는 윗면이 닳아 금속 광택, 계단 = 체크플레이트 무늬 + 밟는 면 광택, 크레인 = 패널 찌그러짐·때·프라이머 노출 */
+ {const W1='Textures/jpg/1k/',lt=p=>new Promise((ok,no)=>ld(W1+p,t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,an);ok(t);},no));
+  const K={/*      sc   rust grav chip top  dirt bump  높이맵   벗겨진 곳 색 */
+   pipe:  [ .9, .55,  1, .30,  0, .55,  .5, 'rust', [.33,.34,.35]],
+   cast:  [2.2, .35, .8, .40,  0, .45, 1.4, 'rust', [.10,.10,.11]],
+   grip:  [3.0, .10, .2, .45,  1, .30,  .3, 'rust', [.55,.56,.58]],
+   rail:  [2.0, .18, .3, .40,  1, .35,  .2, 'rust', [.50,.50,.52]],
+   struct:[ .8, .45,  1, .30,  0, .50,  .5, 'rust', [.30,.30,.31]],
+   grate: [1.2, .35, .3,   0,  0, .55,  .3, 'rust', [.5,.5,.5]],
+   tread: [1.6, .30, .2,   0, .6, .40, 2.4, 'grate',[.5,.5,.5]],
+   crane: [ .6, .20,  1, .40,  0, .65,  .4, 'panel',[.24,.07,.04]],
+   tank:  [ .35,.50,1.4, .20,  0, .50,  .3, 'rust', [.30,.30,.31]],
+   bare:  [1.5, .12, .5,   0,  0, .35, .25, 'rust', [.5,.5,.5]]};
+  const HN={rust:[.671,.867],panel:[.431,.843],grate:[.261,.405]};
+  const VS='varying vec3 vWP,vWN;\n',
+   FS=`varying vec3 vWP,vWN;uniform sampler2D wR,wSp,wSt,wH;uniform vec4 wA,wB;uniform vec3 wC;uniform vec2 wN;
+vec3 wTri(sampler2D t,vec3 p,vec3 b){return texture2D(t,p.zy).rgb*b.x+texture2D(t,p.xz).rgb*b.y+texture2D(t,p.xy).rgb*b.z;}
+float wNh(sampler2D t,vec3 p,vec3 b){return clamp((dot(wTri(t,p,b),vec3(.3333))-wN.x)/(wN.y-wN.x),0.,1.);}
+vec3 wPert(vec3 sp,vec3 sn,vec2 d){vec3 sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,sn),r2=cross(sn,sx);float det=dot(sx,r1)*(gl_FrontFacing?1.:-1.);return normalize(abs(det)*sn-sign(det)*(d.x*r1+d.y*r2));}
+`,
+   MAP=`
+ vec3 wn=normalize(vWN),wb=pow(abs(wn),vec3(4.));wb/=wb.x+wb.y+wb.z;vec3 wp=vWP*wB.z;
+ float wh=wNh(wH,wp*1.3,wb),wh2=wNh(wH,wp*2.3+.37,wb);
+ vec3 wsp=wTri(wSp,wp*.6,wb);float wspot=clamp((wsp.r-wsp.b-.067)/.474,0.,1.);
+ float wstr=smoothstep(.45,1.,1.-(dot(texture2D(wSt,vec2(vWP.x+vWP.z,vWP.y*.35)*wB.z*.8).rgb,vec3(.3333))-.136)/.205);
+ float wdown=clamp(-wn.y,0.,1.),wlow=1.-smoothstep(0.,1.8,vWP.y),wside=1.-abs(wn.y);
+ float wRM=smoothstep(.55,.85,wspot*.55+wh*.25+(wdown*.45+wlow*.3+wstr*wside*.6)*wA.y)*wA.x;
+ float wCh=wA.z>0.?smoothstep(1.-wA.z*.35,1.-wA.z*.35+.06,wh2):0.;
+ float wTop=smoothstep(.6,.95,wn.y)*wA.w*smoothstep(.45,.8,wh2);
+ diffuseColor.rgb*=1.-wB.x*(.35*wlow+.25*wdown+.2*(1.-wh)+.3*wstr*wside);
+ diffuseColor.rgb=mix(diffuseColor.rgb,wC,wCh);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.51,.53),wTop*.7);
+ diffuseColor.rgb=mix(diffuseColor.rgb,pow(wTri(wR,wp,wb),vec3(2.2))*1.15,wRM);
+ float wHB=wh*.5+wRM*.6-wCh*.4;`,
+   RGH=`
+ roughnessFactor=mix(roughnessFactor,.88,wRM);roughnessFactor=mix(roughnessFactor,.4,wCh);roughnessFactor=mix(roughnessFactor,.34,wTop);`,
+   MTL=`
+ metalnessFactor=mix(metalnessFactor,.12,wRM);metalnessFactor=mix(metalnessFactor,.85,wCh*step(.3,wC.r));metalnessFactor=mix(metalnessFactor,.8,wTop);`,
+   NRM=`
+ normal=wPert(-vViewPosition,normal,vec2(dFdx(wHB),dFdy(wHB))*wB.y);`;
+  Promise.all(['rust_coarse_01/rust_coarse_01_diff_1k.jpg','rusty_metal_02/rusty_metal_02_diff_1k.jpg','rusty_painted_metal/rusty_painted_metal_diff_1k.jpg',
+   'rust_coarse_01/rust_coarse_01_rough_1k.jpg','metal_plate_02/metal_plate_02_rough_1k.jpg','metal_grate_rusty/metal_grate_rusty_diff_1k.jpg'].map(lt)).then(([tR,tSp,tSt,hR,hP,hG])=>{
+   const HT={rust:hR,panel:hP,grate:hG};
+   for(const [m,k] of WEAR){const c=K[k];if(!c||!m.isMeshStandardMaterial)continue;const prev=m.onBeforeCompile;
+    m.onBeforeCompile=(sh,r)=>{if(prev&&prev!==THREE.Material.prototype.onBeforeCompile)prev(sh,r);
+     Object.assign(sh.uniforms,{wR:{value:tR},wSp:{value:tSp},wSt:{value:tSt},wH:{value:HT[c[7]]},wA:{value:new THREE.Vector4(c[1],c[2],c[3],c[4])},
+      wB:{value:new THREE.Vector4(c[5],c[6]*.012,c[0],0)},wC:{value:new THREE.Vector3(...c[8])},wN:{value:new THREE.Vector2(...HN[c[7]])}});
+     sh.vertexShader=VS+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;vWN=normalize(mat3(modelMatrix)*objectNormal);');
+     sh.fragmentShader=FS+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>'+MAP).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>'+RGH)
+      .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>'+MTL).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>'+NRM);};
+    m.customProgramCacheKey=()=>'wear-'+k;m.extensions=Object.assign(m.extensions||{},{derivatives:true});m.needsUpdate=true;}
+   rethumb();}).catch(()=>{});}
  /* 실제 노을 산업단지 하늘 HDRI → 반사·간접광(PMREM). 하늘 돔·안개·태양광은 기존 연출 유지 */
  const useEnv=t=>{try{const pm=new THREE.PMREMGenerator(R);const env=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose();
    const old=scene.environment;scene.environment=env;if(old)old.dispose();hemi.intensity*=.7;rethumb();}catch(e){}};
