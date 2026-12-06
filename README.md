@@ -37,3 +37,4 @@ cd ~/Choi-ai-study && git pull && python go.py
 | **`starcraft_ai_dda.py`** | ⚔️ 스타크래프트 싱글플레이 × AI 동적 난이도 조절(DDA) 전술 시뮬레이터 |
 | **`baseball_game.py`** | ⚾ [올인원 야구 슈퍼 스튜디오] 실전 배팅 9이닝 아케이드 & 두뇌 추리 숫자야구 AI |
 | **`REA_분석_리포트.md`** | 📄 아두이노 13번 핀 점멸 펌웨어 REA 역공학 분석 및 재설계 리포트 |
+| **`pohang_safety_twin/index.html`** | 🏭 포항제철소 안전 디지털 트윈 — 실제 사고 12건 3D 안전교육 시뮬레이터 (PC 브라우저에서 더블클릭 실행) |
