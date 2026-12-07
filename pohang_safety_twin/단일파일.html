@@ -313,7 +313,7 @@ const mat={
  floor:new THREE.MeshStandardMaterial({map:concrete,roughness:1,metalness:0,normalMap:DET.cN,normalScale:new THREE.Vector2(.9,.9),roughnessMap:DET.cR}),
  grate:wearTag(new THREE.MeshStandardMaterial({map:grate,roughness:.72,metalness:.35,alphaMap:DET.gA,alphaTest:.5,side:THREE.DoubleSide,normalMap:DET.pN,normalScale:new THREE.Vector2(.3,.3),envMapIntensity:.4}),'grate'),
  pipe:wearTag(S(0xffffff,{map:susT(0),roughnessMap:susT(1),metalness:.88,roughness:1,envMapIntensity:1}),'sus'),
- bypass:wearTag(S(0xffffff,{map:paintT('#a19c90',30),metalness:.3,roughness:.55}),'pipe'),
+ bypass:wearTag(S(0xeef0f2,{map:susT(0),roughnessMap:susT(1),metalness:.86,roughness:1.1,envMapIntensity:1}),'sus'),
  steel:wearTag(S(0xb9c0c6,{metalness:.8,roughness:.32}),'bare'),
  dark:S(0x4a5158,{metalness:.7,roughness:.45}),
  valve:wearTag(S(0x2e5a87,{metalness:.25,roughness:.5}),'cast'),
@@ -360,9 +360,8 @@ const jacketBase=ctex(512,512,(g,w,h)=>{g.fillStyle='#b9c0c5';g.fillRect(0,0,w,h
  g.fillStyle='rgba(30,30,30,.6)';for(let x=8;x<w;x+=42){g.beginPath();g.arc(x,18,3,0,7);g.fill();}
  g.fillStyle='rgba(120,70,30,.25)';for(let i=0;i<6;i++){const x=rnd(0,w);g.fillRect(x,0,rnd(2,5),rnd(60,200));}});
 jacketBase.wrapS=jacketBase.wrapT=THREE.RepeatWrapping;
-const jacket=(x1,x2)=>{const t=jacketBase.clone();t.needsUpdate=true;t.repeat.set(3,(x2-x1)/1.1);
- const m=new THREE.MeshStandardMaterial({map:t,metalness:.85,roughness:.38,envMapIntensity:.7});
- mk(cylX(PR+.07,x2-x1-.12,40),m,(x1+x2)/2,Y0,0);
+const jacket=(x1,x2)=>{
+ mk(cylX(PR+.07,x2-x1-.12,40),mat.pipe,(x1+x2)/2,Y0,0);/* 주 배관도 스테인리스 강관(헤어라인) */
  for(const x of[x1+.06,x2-.06])mk(cylX(PR+.075,.03,40),mat.steel,x,Y0,0);};
 jacket(-11,-4.45);jacket(-3.55,-.33);jacket(.33,3.55);jacket(4.45,11);
 /* 라인 번호·흐름 방향 표시 */
@@ -1821,7 +1820,7 @@ function updArrow(now){arrow.visible=false;MMT=null;if(!ST.started||ST.ended||ST
    for(let i=0;i<5;i++)mk(new THREE.BoxGeometry(W*.35,.012,.01),louv,0,-H/2+.22+i*.035,f+.004,o,false);
    const ly=H/2-.42;[[lampG,-.08],[lampR,.0],[S(0xf2b705,{emissive:0x806000,emissiveIntensity:.6}),.08]].forEach(([m,dx])=>{mk(new THREE.CylinderGeometry(.022,.022,.025,16).rotateX(Math.PI/2),m,dx,ly,f+.012,o,false);mk(new THREE.CylinderGeometry(.03,.03,.008,16).rotateX(Math.PI/2),seamM,dx,ly,f+.004,o,false);});}}}
 /* ---------- 실사 디테일: 모든 표준 재질에 미세 요철·거칠기 ---------- */
-{const seen=new Set();scene.traverse(o=>{const m=o.material;if(!o.isMesh||!m||!m.isMeshStandardMaterial||seen.has(m))return;seen.add(m);if(m.normalMap||m.transparent||m.emissiveIntensity>0&&m.emissive&&m.emissive.getHex())return;
+{const seen=new Set();scene.traverse(o=>{const m=o.material;if(!o.isMesh||!m||!m.isMeshStandardMaterial||seen.has(m))return;seen.add(m);if(WEAR.get(m)==='sus'||m.normalMap||m.transparent||m.emissiveIntensity>0&&m.emissive&&m.emissive.getHex())return;
  const jac=m.map&&m.map.image===jacketBase.image,con=m.map&&m.map.image===concrete.image;if(con){m.normalMap=DET.cN;m.normalScale=new THREE.Vector2(.9,.9);m.roughnessMap=DET.cR;m.roughness=1;m.needsUpdate=true;return;}m.normalMap=jac?DET.jN:DET.pN;m.normalScale=new THREE.Vector2(jac?.6:.35,jac?.6:.35);if(!jac){m.roughnessMap=DET.pR;}m.needsUpdate=true;});}
 /* ---------- 후처리: SAO(접촉 음영) · 블룸 · 색보정 · 비네트 · 필름 그레인 ---------- */
 function initPost(){try{if(!THREE.EffectComposer||!THREE.SAOPass||!THREE.UnrealBloomPass||!THREE.ShaderPass)return;
