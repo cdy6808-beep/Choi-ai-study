@@ -251,8 +251,11 @@ const cam=new THREE.PerspectiveCamera(70,1,.05,170);cam.rotation.order='YXZ';
  const sunM=new THREE.MeshBasicMaterial();sunM.color.setRGB(40,34,26);const sd2=new THREE.Mesh(new THREE.SphereGeometry(2.2,16,8),sunM);sd2.position.copy(sd).multiplyScalar(45);es.add(sd2);
  const pm=new THREE.PMREMGenerator(R);scene.environment=pm.fromScene(es,.015).texture;}
 const hemi=new THREE.HemisphereLight(0xb4cdec,0x4a3e32,.3);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffcb90,2.15);sun.position.copy(SUND).multiplyScalar(30);sun.castShadow=true;
-Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:70});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;
+const sun=new THREE.DirectionalLight(0xffcb90,2.15);
+/* 그림자 영역을 텍셀 격자에 맞춰 이동 → 걸을 때 그림자 무늬가 흘러가며 줄이 생기지 않게 */
+const LD=SUND.clone().negate(),LR=new THREE.Vector3(0,1,0).cross(LD).normalize(),LU=LD.clone().cross(LR).normalize(),_sfC=new THREE.Vector3(),_sfP=new THREE.Vector3();
+function sunFollow(x,z){const tx=36/sun.shadow.mapSize.x;_sfP.set(x,0,z);_sfC.copy(LR).multiplyScalar(Math.round(_sfP.dot(LR)/tx)*tx).addScaledVector(LU,Math.round(_sfP.dot(LU)/tx)*tx).addScaledVector(LD,_sfP.dot(LD));sun.target.position.copy(_sfC);sun.position.copy(_sfC).addScaledVector(SUND,30);}sun.position.copy(SUND).multiplyScalar(30);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:70});sun.shadow.bias=coarse?-.0007:-.0004;sun.shadow.normalBias=coarse?.045:.025;
 scene.add(sun);
 /* 하늘 돔: 지평선 안개색 → 천정 푸른빛, 태양 광륜 */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(160,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
@@ -263,7 +266,7 @@ sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
 /* 화질: 기본 해상도 × 동적 배율(DYN, 프레임이 느리면 자동으로 낮추고 여유 있으면 올림). 저화질에서도 색보정 후처리는 유지 */
 let DYN=1;const basePR=()=>hiQ?Math.min(devicePixelRatio,2):Math.min(devicePixelRatio,1.5);
 const setQ=()=>{R.setPixelRatio(Math.max(.5,basePR()*DYN));sun.shadow.mapSize.set(hiQ?3072:1536,hiQ?3072:1536);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
- if(POST){POST.sao.uni.n.value=hiQ?16:12;POST.rays.enabled=hiQ;POST.bloom.enabled=hiQ;}size();document.body.classList.toggle('post',!!POST);};
+ if(POST){POST.sao.uni.n.value=hiQ?16:12;POST.grade.uniforms.shp.value=hiQ?.35:0;POST.rays.enabled=hiQ;POST.bloom.enabled=hiQ;}size();document.body.classList.toggle('post',!!POST);};
 
 /* ---------- 텍스처 ---------- */
 const ctex=(w,h,fn,rep)=>{const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}return t;};
@@ -719,8 +722,31 @@ const MTN=new THREE.Group();scene.add(MTN);
     e.set(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));const z=s.x*rnd(1.1,1.6);M.compose(cp,q.clone().setFromEuler(e),new THREE.Vector3(z,z,z));cards.setMatrixAt(t,M);cards.setColorAt(t++,c);}
    c.setHSL(hs.h,.45,.1);im.setColorAt(i,c);M.compose(p,q,s.multiplyScalar(.8));im.setMatrixAt(i,M);}
   im.instanceColor.needsUpdate=true;im.instanceMatrix.needsUpdate=true;im.material.color.setScalar(.45);im.material.roughness=1;im.material.envMapIntensity=.15;cards.frustumCulled=false;cards.receiveShadow=true;scene.add(cards);tr.material.color.set(0x2a2018);tr.material.envMapIntensity=.1;}}
-const PL=[[-60,34,-90],[-20,40,-110],[70,30,-95],[200,36,-100],[380,34,-105],[520,40,-95]].map(([x,y,z])=>{mk(new THREE.CylinderGeometry(1.6,2.2,y,20),mat.far,x,y/2,z,scene,false);for(let i=1;i<4;i++)mk(new THREE.CylinderGeometry(1.75,1.75,.6,20),S(0xb3261e,{metalness:.2,roughness:.7}),x,y-i*3,z,scene,false);return{e:new Emitter(90,9,.33,0xf2efe9),o:new THREE.Vector3(x,y+1,z)};});
-const plumes=dt=>{for(const p of PL)p.e.update(dt,4,p.o,new THREE.Vector3(.5,1,.1),.2,2.2,22,.05);};
+/* 원경 굴뚝: 항공장애 표시용 빨강·흰색 띠 + 점검 발판(난간) + 상단 그을음, 바람에 눕는 뭉게 연기 */
+const stkT=ctex(64,512,(g,w,h)=>{const B=7;for(let k=0;k<B;k++){g.fillStyle=k%2?'#e9e6df':'#b52a22';g.fillRect(0,k*h/B,w,h/B+1);}
+ for(let i=0;i<70;i++){const x=rnd(0,w),y=rnd(0,h);const gr=g.createLinearGradient(x,y,x,y+rnd(20,120));gr.addColorStop(0,`rgba(60,50,45,${rnd(.08,.22)})`);gr.addColorStop(1,'rgba(60,50,45,0)');g.fillStyle=gr;g.fillRect(x,y,rnd(1,4),120);}
+ const tg=g.createLinearGradient(0,0,0,h*.12);tg.addColorStop(0,'rgba(25,22,20,.85)');tg.addColorStop(1,'rgba(25,22,20,0)');g.fillStyle=tg;g.fillRect(0,0,w,h*.12);});
+const stkM=S(0xffffff,{map:stkT,metalness:.05,roughness:.75,envMapIntensity:.4}),platM=S(0x4a4f55,{metalness:.6,roughness:.6}),railM=S(0xd8b400,{metalness:.3,roughness:.6});
+const smokeM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,uniforms:{map:{value:soft},col:{value:new THREE.Color(0xf0efec)},sh:{value:new THREE.Color(0x8a9099)}},
+ vertexShader:'attribute vec3 off;attribute float a;varying float vA;varying vec2 vU;void main(){vA=a;vU=uv;float sz=a<0.?0.:2.4+a*9.+a*a*14.;vec4 mv=modelViewMatrix*vec4(off,1.);mv.xy+=position.xy*sz;gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'uniform sampler2D map;uniform vec3 col,sh;varying float vA;varying vec2 vU;void main(){if(vA<0.)discard;vec4 t=texture2D(map,vU);vec3 c=mix(col,sh,(1.-vU.y)*.6+vA*.2);float al=t.a*smoothstep(0.,.05,vA)*pow(1.-vA,1.2)*.62;gl_FragColor=vec4(c,al);}'});
+/* 연기: 카메라를 향하는 판(인스턴스) — 기기별 점 크기 제한과 무관하게 크게 퍼짐 */
+class Smoke{constructor(n){this.n=n;this.v=new Float32Array(n*3);this.l=new Float32Array(n);this.L=new Float32Array(n).fill(1);this.acc=0;this.i=0;
+ const g=new THREE.InstancedBufferGeometry();const b=new THREE.PlaneGeometry(1,1);g.index=b.index;g.setAttribute('position',b.attributes.position);g.setAttribute('uv',b.attributes.uv);
+ this.p=new Float32Array(n*3);this.a=new Float32Array(n).fill(-1);g.setAttribute('off',new THREE.InstancedBufferAttribute(this.p,3));g.setAttribute('a',new THREE.InstancedBufferAttribute(this.a,1));g.instanceCount=n;this.g=g;
+ this.m=new THREE.Mesh(g,smokeM);this.m.frustumCulled=false;this.m.renderOrder=2;scene.add(this.m);}
+ update(dt,rate,o,life){this.acc+=rate*dt;while(this.acc>=1){this.acc--;const i=this.i;this.i=(this.i+1)%this.n;this.p[i*3]=o.x+rnd(-.5,.5);this.p[i*3+1]=o.y;this.p[i*3+2]=o.z+rnd(-.5,.5);
+   this.v[i*3]=rnd(.5,1.5);this.v[i*3+1]=rnd(3.5,5);this.v[i*3+2]=rnd(-.4,.4);this.L[i]=this.l[i]=life*rnd(.75,1);}
+  for(let i=0;i<this.n;i++){if(this.l[i]<=0){this.a[i]=-1;continue;}this.l[i]-=dt;this.a[i]=1-this.l[i]/this.L[i];
+   this.v[i*3]+=(5.5-this.v[i*3])*dt*.35;this.v[i*3+1]*=1-dt*.45;this.v[i*3+2]+=rnd(-.3,.3)*dt;
+   this.p[i*3]+=this.v[i*3]*dt;this.p[i*3+1]+=this.v[i*3+1]*dt;this.p[i*3+2]+=this.v[i*3+2]*dt;}
+  this.g.attributes.off.needsUpdate=true;this.g.attributes.a.needsUpdate=true;}}
+const PL=[[-60,34,-90],[-20,40,-110],[70,30,-95],[200,36,-100],[380,34,-105],[520,40,-95]].map(([x,y,z])=>{
+ mk(new THREE.CylinderGeometry(1.5,2.1,y,24,1,true),stkM,x,y/2,z,scene,false);mk(new THREE.CylinderGeometry(1.25,1.25,.4,20,1,true),S(0x111111,{roughness:1}),x,y-.15,z,scene,false);
+ for(const f of[.42,.72,.97]){const py=y*f,r=1.5+(2.1-1.5)*(1-f);mk(new THREE.CylinderGeometry(r+.9,r+.9,.18,24),platM,x,py,z,scene,false);
+  mk(new THREE.TorusGeometry(r+.85,.05,4,32).rotateX(Math.PI/2),railM,x,py+1.05,z,scene,false);mk(new THREE.TorusGeometry(r+.85,.035,4,32).rotateX(Math.PI/2),railM,x,py+.55,z,scene,false);}
+ return{e:new Smoke(150),o:new THREE.Vector3(x,y+.3,z)};});
+const plumes=dt=>{for(const p of PL)p.e.update(dt,9,p.o,16);};
 const eGland=new Emitter(260,.22,.55),eDrain=new Emitter(260,.25,.55),eVent=new Emitter(200,.25,.5),eAir=new Emitter(80,.05,.8),eFl=new Emitter(220,.24,.5);
 
 /* ---------- 상태 ---------- */
@@ -926,7 +952,7 @@ function frame(now){
   if(dl<1.9){penalty('underload',15,'크레인 인양물 하부 접근 — 낙하 시 중대 재해',true);}
   else if(dl<3.6&&CR.moving&&now-CR.warnT>7000){CR.warnT=now;toast('크레인 인양 중! 붉은 원(작업 반경) 밖으로 우회하세요.','warn');}}
   if(!CINE)runReplay(dt);if(MODE.update)MODE.update(dt,now);exposure(dt,now);}
- updateCrane(dt,now);updArrow(now);for(const g of NPCS){if(Math.abs(g.rotation.z)>.5||Math.abs(g.position.x-P.x)>30)continue;const t=now/1000+g.userData.ph,p=g.userData.p;if(!p)continue;p.torso.rotation.y=Math.sin(t*.45)*.12;p.armL.rotation.x=Math.sin(t*.8)*.08;p.armR.rotation.x=-Math.sin(t*.8)*.08;p.elL.rotation.x=p.elR.rotation.x=.2;p.torso.position.y=.93+Math.sin(t*1.6)*.006;p.torso.children[0].scale.y=1+Math.sin(t*1.6)*.01;}sky.position.copy(cam.position);if(!ST.started)P.yaw+=dt*.05;plumes(dt);sun.position.set(P.x+SUND.x*30,SUND.y*30,P.z+SUND.z*30);sun.target.position.set(P.x,0,P.z);MTN.position.set(cam.position.x,0,cam.position.z);sun.target.updateMatrixWorld();
+ updateCrane(dt,now);updArrow(now);for(const g of NPCS){if(Math.abs(g.rotation.z)>.5||Math.abs(g.position.x-P.x)>30)continue;const t=now/1000+g.userData.ph,p=g.userData.p;if(!p)continue;p.torso.rotation.y=Math.sin(t*.45)*.12;p.armL.rotation.x=Math.sin(t*.8)*.08;p.armR.rotation.x=-Math.sin(t*.8)*.08;p.elL.rotation.x=p.elR.rotation.x=.2;p.torso.position.y=.93+Math.sin(t*1.6)*.006;p.torso.children[0].scale.y=1+Math.sin(t*1.6)*.01;}sky.position.copy(cam.position);if(!ST.started)P.yaw+=dt*.05;plumes(dt);sunFollow(P.x,P.z);MTN.position.set(cam.position.x,0,cam.position.z);sun.target.updateMatrixWorld();
  if(shake>0)shake-=dt;
  if(ST.fallA>0){ST.fallA=Math.max(0,ST.fallA-dt*1.2);P.eye+=(.35-P.eye)*Math.min(1,dt*3);P.pitch+=(-.9-P.pitch)*Math.min(1,dt*2.5);$('dark').style.opacity=.55*(1-ST.fallA);}
  const fy=floorY(P.x,P.z);placeCam(now,dt,fy,rdt);try{drawMM(rdt);drawFlare(rdt);}catch(e){}
@@ -1887,11 +1913,11 @@ function initPost(){try{if(!THREE.EffectComposer||!THREE.UnrealBloomPass||!THREE
   vec3 vpos(vec2 u,float d){vec4 p=ipm*vec4(u*2.-1.,d*2.-1.,1.);return p.xyz/p.w;}
   void main(){float d=texture2D(tD,vUv).r;if(d>=.99999){gl_FragColor=vec4(1.);return;}
    vec3 P=vpos(vUv,d);vec3 N=normalize(cross(dFdx(P),dFdy(P)));
-   float rn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832;vec3 rv=vec3(cos(rn),sin(rn),0.);
+   vec2 q4=mod(floor(gl_FragCoord.xy),4.);float bx=mod(q4.x,2.),by=mod(q4.y,2.),bX=floor(q4.x*.5),bY=floor(q4.y*.5);float rn=((bx*2.+by*3.-4.*bx*by)*4.+(bX*2.+bY*3.-4.*bX*bY)+.5)/16.*6.2832;/* 4×4 베이어 회전 → 4×4 블러에서 정확히 상쇄(줄무늬 방지) */vec3 rv=vec3(cos(rn),sin(rn),0.);
    vec3 T=normalize(rv-N*dot(rv,N)),B=cross(N,T);float r=rad*clamp(-P.z*.08+.6,.6,1.6),o=0.;float cnt=0.;
    for(int i=0;i<NS;i++){if(i>=n)break;vec3 sp=P+mat3(T,B,N)*ker[i]*r;vec4 q=pm*vec4(sp,1.);vec2 su=q.xy/q.w*.5+.5;
     float sd=texture2D(tD,su).r;vec3 S=vpos(su,sd);float rc=smoothstep(0.,1.,r/abs(P.z-S.z));o+=step(sp.z+.03-P.z*.004,S.z)*rc;cnt+=1.;}
-   float ao=1.-o/cnt;ao=mix(1.,pow(ao,1.5),str*(1.-smoothstep(25.,60.,-P.z)));gl_FragColor=vec4(ao,ao,ao,1.);}`});
+   float ao=1.-o/cnt;ao=mix(1.,pow(ao,1.5),str*(1.-smoothstep(25.,60.,-P.z))*smoothstep(.06,.3,abs(dot(N,normalize(-P)))));gl_FragColor=vec4(ao,ao,ao,1.);}`});
  const FSQ=THREE.FullScreenQuad||THREE.Pass.FullScreenQuad,fsq=new FSQ(aoM);
  /* AO는 절반 해상도로 계산 → 깊이 기준 4탭 블러로 노이즈 제거하며 합성 */
  const aoRT=new THREE.WebGLRenderTarget(w*pr/2,h*pr/2,{format:THREE.RGBAFormat});
@@ -1899,7 +1925,7 @@ function initPost(){try{if(!THREE.EffectComposer||!THREE.UnrealBloomPass||!THREE
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`uniform sampler2D tC,tD,tA;uniform vec2 px;varying vec2 vUv;
   void main(){vec3 c=texture2D(tC,vUv).rgb;float d0=texture2D(tD,vUv).r,a=0.,ws=0.;
-   for(int i=0;i<9;i++){vec2 o=vec2(float(i-3*(i/3))-1.,float(i/3)-1.)*px*.75;float d=texture2D(tD,vUv+o).r,wt=1./(1.+abs(d-d0)*4000.);a+=texture2D(tA,vUv+o).r*wt;ws+=wt;}
+   for(int i=0;i<16;i++){vec2 o=(vec2(float(i-4*(i/4)),float(i/4))-1.5)*px;float d=texture2D(tD,vUv+o).r,wt=1./(1.+abs(d-d0)*4000.);a+=texture2D(tA,vUv+o).r*wt;ws+=wt;}
    gl_FragColor=vec4(c*(a/ws),1.);}`}),fsq2=new FSQ(cbM);
  const sao={enabled:hiQ,setSize:(W,H)=>{sRT.setSize(W,H);aoRT.setSize(W/2,H/2);cbM.uniforms.px.value.set(2/W,2/H);sRT.depthTexture.image.width=W;sRT.depthTexture.image.height=H;aoM.uniforms.res.value.set(W,H);},uni:aoM.uniforms};
  c.addPass(Object.assign(new THREE.Pass(),{needsSwap:false,render(r,wb,rb){r.setRenderTarget(sRT);r.clear();r.render(scene,cam);aoM.uniforms.pm.value.copy(cam.projectionMatrix);aoM.uniforms.ipm.value.copy(cam.projectionMatrixInverse);r.setRenderTarget(aoRT);fsq.render(r);r.setRenderTarget(this.renderToScreen?null:rb);fsq2.render(r);}}));
@@ -1912,13 +1938,13 @@ function initPost(){try{if(!THREE.EffectComposer||!THREE.UnrealBloomPass||!THREE
    for(int i=0;i<40;i++){u-=d;vec3 s=texture2D(tDiffuse,u).rgb;float l=dot(s,vec3(.3,.55,.15));acc+=s*smoothstep(.62,.95,l)*il;il*=.965;}
    float fall=1.-smoothstep(0.,.9,length((vUv-sp)*vec2(asp,1.)));
    gl_FragColor=vec4(c+acc/40.*vec3(1.,.8,.55)*amt*1.6*(.35+fall),1.);}`});c.addPass(rays);
- const grade=new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},time:{value:0},res:{value:new THREE.Vector2(w*pr,h*pr)},night:{value:0}},
+ const grade=new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},time:{value:0},res:{value:new THREE.Vector2(w*pr,h*pr)},night:{value:0},shp:{value:hiQ?.35:0.}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`uniform sampler2D tDiffuse;uniform float time,night;uniform vec2 res;varying vec2 vUv;
+  fragmentShader:`uniform sampler2D tDiffuse;uniform float time,night,shp;uniform vec2 res;varying vec2 vUv;
   vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
   void main(){vec2 px=1./res;vec3 c=texture2D(tDiffuse,vUv).rgb;
    vec3 b=(texture2D(tDiffuse,vUv+vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb)*.25;
-   float lc=dot(c,vec3(.3,.59,.11)),e=abs(dot(b,vec3(.3,.59,.11))-lc)/(lc+.05);float aa=smoothstep(.18,.5,e);c=mix(max(c+(c-b)*.35,0.),mix(c,b,.5),aa);c=srgb(c);
+   float lc=dot(c,vec3(.3,.59,.11)),e=abs(dot(b,vec3(.3,.59,.11))-lc)/(lc+.05);float aa=smoothstep(.18,.5,e);c=mix(max(c+(c-b)*shp,0.),mix(c,b,.5),aa);c=srgb(c);
    float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,mix(1.06,.85,night));c=(c-.5)*1.12+.5;
    c+=vec3(.025,.012,-.02)*smoothstep(.45,1.,l)+vec3(-.015,.0,.02)*(1.-smoothstep(.0,.45,l));
    float v=smoothstep(.9,.28,length((vUv-.5)*vec2(1.15,1.)));c*=mix(.72,1.,v);
