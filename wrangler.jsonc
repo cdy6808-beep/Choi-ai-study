@@ -1,0 +1,8 @@
+{
+  // Cloudflare Workers 정적 사이트 설정: pohang_safety_twin 폴더를 그대로 서비스
+  "name": "pohang-safety-twin",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./pohang_safety_twin"
+  }
+}
