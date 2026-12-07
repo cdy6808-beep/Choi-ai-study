@@ -124,6 +124,8 @@ body.onStair #bRail{display:block}body.compact #bRail{bottom:56px;min-height:42p
 .ov p{color:var(--mute);margin:0 0 14px;font-size:14px}
 .ov h4{margin:14px 0 6px;font-size:14px}
 .opts{display:flex;flex-wrap:wrap;gap:6px}
+.ppeRow{display:flex;gap:10px;align-items:stretch}#ppePv{flex:0 0 128px;height:228px;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#34404f,#141a22 75%);touch-action:none}#ppePv canvas{display:block;width:100%!important;height:100%!important}
+#ppeFx{margin-top:8px;font-size:12px;line-height:1.45}#ppeFx div{padding:3px 0;border-bottom:1px solid #ffffff10}#ppeFx .ok{color:#8fd19e}#ppeFx .no{color:#ff9a7a}
 .opts label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:0 10px;min-height:40px;font-size:14px;cursor:pointer}
 .opts input{accent-color:var(--acc);width:16px;height:16px}
 .small{font-size:12px;color:var(--mute)}
@@ -367,13 +369,13 @@ jacket(-11,-4.45);jacket(-3.55,-.33);jacket(.33,3.55);jacket(4.45,11);
  g.beginPath();g.moveTo(400,22);g.lineTo(490,48);g.lineTo(400,74);g.closePath();g.fill();
  const lt=new THREE.CanvasTexture(lc);lt.encoding=THREE.sRGBEncoding;const lm=new THREE.MeshStandardMaterial({map:lt,roughness:.6});
  for(const x of[-7.6,7.6]){const pl=mk(new THREE.PlaneGeometry(1.1,.2),lm,x,Y0+.06,PR+.075,scene,false);}}
-for(const x of[-4.45,-3.55,3.55,4.45,-.33,.33])flange(x,Y0,0,'x',PR);
+
 runY(Y0,6,-11,0,PR);runY(Y0,6,11,0,PR);mk(new THREE.SphereGeometry(PR,24,16),mat.pipe,-11,Y0,0);mk(new THREE.SphereGeometry(PR,24,16),mat.pipe,11,Y0,0);
 const BR=.2;
 runZ(-1.8,0,-6.2,Y0,BR,mat.bypass);runZ(-1.8,0,6.2,Y0,BR,mat.bypass);
 runX(-6.2,-.35,Y0,-1.8,BR,mat.bypass);runX(.35,6.2,Y0,-1.8,BR,mat.bypass);
 mk(new THREE.SphereGeometry(BR,20,12),mat.bypass,-6.2,Y0,-1.8);mk(new THREE.SphereGeometry(BR,20,12),mat.bypass,6.2,Y0,-1.8);
-flange(-.35,Y0,-1.8,'x',BR);flange(.35,Y0,-1.8,'x',BR);
+
 for(const x of[-9,9]){mk(new THREE.BoxGeometry(.2,Y0-PR,.2),mat.beam,x,(Y0-PR)/2,0);mk(new THREE.BoxGeometry(.5,.06,.4),mat.beam,x,Y0-PR,0);}
 for(const x of[-3,3])mk(new THREE.BoxGeometry(.2,Y0-BR,.2),mat.beam,x,(Y0-BR)/2,-1.8);
 /* 배관 횡단 계단(크로스오버) */
@@ -511,12 +513,30 @@ function boltRing(par,n,R,ax,pos,r){for(let i=0;i<n;i++){const a=(i+.5)/n*Math.P
  const st=mk(ax==='x'?cylX(r*.45,r*2.2,8):new THREE.CylinderGeometry(r*.45,r*.45,r*2.2,8),stemM,0,0,0,par,false);st.position.copy(o.position);}}
 /* 차단·바이패스 밸브: 청동 주물(BC6) 글로브 밸브 + 검정 주철 핸드휠 */
 const VB=wearTag(S(0xa0703f,{metalness:.85,roughness:.4,envMapIntensity:.8}),'bronze'),VW=S(0x16171a,{metalness:.35,roughness:.5});
+/* 실제 플랜지 이음: 용접목(WN) 플랜지 + 가스켓 + 관통 스터드볼트(양끝 육각너트, 나사산 2~3산 돌출) */
+const nutR=S(0x857a70,{metalness:.75,roughness:.55}),gskM=S(0x2b2b2d,{metalness:0,roughness:.9});
+function wnFlange(par,x,dir,r,m,fr){const t=r*.22,F=fr||r*1.68;mk(cylX(F,t,40),m,x+dir*t/2,0,0,par);
+ mk(new THREE.CylinderGeometry(r*1.05,r*1.22,r*.55,32).rotateZ(-dir*Math.PI/2),m,x+dir*(t+r*.275),0,0,par);/* 용접목 테이퍼 */
+ mk(cylX(r*1.06,.012,32),S(0x9aa0a5,{metalness:.7,roughness:.55}),x+dir*(t+r*.55+.006),0,0,par,false);/* 맞대기 용접 비드 */}
+/* 볼트·너트는 수가 많아 같은 모양끼리 인스턴싱(그리기 1회)으로 모아 그림 */
+const BQ=new Map(),_o=new THREE.Object3D();
+function bq(key,mkGeo,m,par,x,y,z,rx){if(!BQ.has(key))BQ.set(key,{g:mkGeo(),m,list:[]});_o.position.set(x,y,z);_o.rotation.set(rx||0,0,0);_o.updateMatrix();BQ.get(key).list.push([par,_o.matrix.clone()]);}
+function flushBolts(){const mw=new THREE.Matrix4();for(const {g,m,list} of BQ.values()){const im=new THREE.InstancedMesh(g,m,list.length);
+ list.forEach(([par,ml],i)=>{par.updateMatrixWorld(true);im.setMatrixAt(i,mw.multiplyMatrices(par.matrixWorld,ml));});im.castShadow=im.receiveShadow=true;im.frustumCulled=false;scene.add(im);}BQ.clear();}
+function studs(par,x1,x2,R0,n,d){const nh=d*1.6,pr=d*1.1,L=x2-x1+2*(nh+pr),k=d.toFixed(4);
+ for(let i=0;i<n;i++){const a=(i+.5)/n*Math.PI*2,cy=Math.cos(a)*R0,cz=Math.sin(a)*R0;
+  bq('s'+k+L.toFixed(3),()=>cylX(d*.5,L,10),stemM,par,(x1+x2)/2,cy,cz);
+  for(const [x,sg] of[[x1,-1],[x2,1]]){const rx=Math.random();bq('n'+k,()=>new THREE.CylinderGeometry(d,d,nh,6).rotateZ(Math.PI/2),nutR,par,x+sg*nh/2,cy,cz,rx);
+   bq('w'+k,()=>cylX(d*1.02,d*.18,6),nutR,par,x+sg*.0005,cy,cz,rx);}}}
+function joint(par,xFace,dir,r,mValve,fr,R0){const t=r*.22,g=.006;/* xFace: 밸브(또는 웨이퍼) 쪽 접합면 */
+ mk(cylX(r*1.3,g,36),gskM,xFace+dir*g/2,0,0,par,false);wnFlange(par,xFace+dir*g,dir,r,mat.steel,fr);
+ const xo=xFace+dir*(g+t),xi=xFace-dir*t;if(mValve)studs(par,Math.min(xi,xo),Math.max(xi,xo),R0||r*1.5,r>.25?12:8,Math.max(.016,r*.095));}
 function gate(id,name,x,y,z,r,big,globe){
  const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);const L=1.33*r;
  /* 몸통 주물 */
  mk(cylX(r*1.02,L*2-.04,28),VB,0,0,0,g);
  const bulb=mk(new THREE.SphereGeometry(r*(globe?1.5:1.22),32,20),VB,0,globe?0:r*.18,0,g);bulb.scale.set(globe?1:.82,globe?.95:1.25,globe?1:.95);
- for(const s of[-1,1]){mk(cylX(r*1.68,r*.22,36),VB,s*L,0,0,g);mk(cylX(r*1.18,r*.16,28),VB,s*(L-r*.17),0,0,g);boltRing(g,8,r*1.4,'x',s*(L+r*.13),Math.max(.012,r*.1));}
+ for(const s of[-1,1]){mk(cylX(r*1.68,r*.22,36),VB,s*L,0,0,g);mk(cylX(r*1.18,r*.16,28),VB,s*(L-r*.17),0,0,g);joint(g,s*(L+r*.11),s,r,true);}
  for(const s of[-1,1])mk(new THREE.BoxGeometry(r*.12,r*1.5,r*.16),VB,0,r*.25,s*r*1.05,g);
  /* 본넷 */
  const bh=big?.75:.5,b0=r*1.05,bf=b0+r*.32;
@@ -604,6 +624,7 @@ tagUD(gauge,'iid','gauge');
 const cv=new THREE.Group();cv.position.set(0,Y0,0);scene.add(cv);
 const sh=new THREE.Shape();sh.absarc(0,0,.44,0,Math.PI*2);const hl=new THREE.Path();hl.absarc(0,0,PR,0,Math.PI*2,true);sh.holes.push(hl);
 const body=mk(new THREE.ExtrudeGeometry(sh,{depth:.5,bevelEnabled:true,bevelSize:.02,bevelThickness:.02,curveSegments:40}).translate(0,0,-.25).rotateY(Math.PI/2),mat.steel,0,0,0,cv);
+for(const s of[-1,1])joint(cv,s*.27,s,PR,false,.6);studs(cv,-.27-.006-PR*.22,.27+.006+PR*.22,.52,12,.022);/* 웨이퍼형: 긴 관통볼트 */flushBolts();
 mk(new THREE.CylinderGeometry(.12,.14,.2,20),mat.steel,0,-.52,0,cv);
 const gland=new THREE.Group();cv.add(gland);
 mk(new THREE.CylinderGeometry(.13,.15,.24,20),mat.steel,0,.54,0,gland);mk(new THREE.BoxGeometry(.34,.04,.12),mat.dark,0,.67,0,gland);
@@ -951,8 +972,9 @@ const WK={};function buildWorker(AV,vc){const AVP={};if(!WK.m){
   rbox(.03,.12,.1,.012,cov2,hip,sd*.09,-.22,0);/* 건빵 주머니 */
   const knee=new THREE.Group();knee.position.y=-.43;hip.add(knee);
   lathe([[0,.02],[.068,0],[.07,-.08],[.062,-.2],[.052,-.32],[.056,-.36],[0,-.37]],cov,knee,0,0,0,1);
-  lathe([[0,.0],[.062,-.02],[.066,-.14],[.0,-.15]],boot,knee,0,-.33,0,1);
-  rbox(.115,.085,.27,.03,boot,knee,0,-.44,-.05);rbox(.125,.03,.29,.012,sole,knee,0,-.485,-.05);
+  const bt=lathe([[0,.0],[.062,-.02],[.066,-.14],[.0,-.15]],boot,knee,0,-.33,0,1);
+  (AVP.shoe=AVP.shoe||[]).push(bt);
+  AVP.shoe.push(rbox(.115,.085,.27,.03,boot,knee,0,-.44,-.05),rbox(.125,.03,.29,.012,sole,knee,0,-.485,-.05));
   for(let i=0;i<3;i++)mk(new THREE.BoxGeometry(.06,.006,.012),S(0xc9a24a,{metalness:.8,roughness:.3}),0,-.34-i*.035,-.065,knee,false);
   AVP[sd<0?'legL':'legR']=hip;AVP[sd<0?'kneeL':'kneeR']=knee;}
  /* 몸통: 골반 · 허리 · 가슴 · 어깨 */
@@ -979,7 +1001,11 @@ const WK={};function buildWorker(AV,vc){const AVP={};if(!WK.m){
  mk(new THREE.BoxGeometry(.03,.005,.008),S(0x6e3a32,{metalness:0,roughness:.6}),0,-.048,-.083,head,false);
  mk(new THREE.SphereGeometry(.104,20,12,0,Math.PI*2,0,Math.PI*.55),hair,0,.015,.01,head).scale.set(.95,1.05,1.03);
  /* 보안경 */
- mk(new THREE.CylinderGeometry(.1,.1,.035,24,1,true,Math.PI*.62,Math.PI*.76),lens,0,.02,0,head,false).scale.set(1,1,1.05);
+ AVP.gog=mk(new THREE.CylinderGeometry(.1,.1,.035,24,1,true,Math.PI*.62,Math.PI*.76),lens,0,.02,0,head,false);AVP.gog.scale.set(1,1,1.05);
+ /* 귀마개(이어머프): 컵 2개 + 머리띠 */
+ const ear=new THREE.Group();head.add(ear);AVP.ear=ear;ear.visible=false;const emC=S(0xd8b400,{metalness:.05,roughness:.5}),emB=S(0x202226,{metalness:.2,roughness:.5});
+ for(const sd of[-1,1]){mk(cylX(.045,.035,20),emC,sd*.112,.0,.005,ear,false);mk(cylX(.038,.012,20),emB,sd*.097,.0,.005,ear,false);}
+ mk(new THREE.TorusGeometry(.115,.008,6,24,Math.PI).rotateY(Math.PI/2).rotateX(0),emB,0,.0,.005,ear,false).rotation.y=Math.PI/2;
  /* 안전모: 쉘 · 챙 · 리브 · 턱끈 */
  const hel=new THREE.Group();head.add(hel);AVP.helmet=hel;
  mk(new THREE.SphereGeometry(.13,28,14,0,Math.PI*2,0,Math.PI/2),hm,0,.045,.0,hel).scale.set(.95,.95,1.12);
@@ -997,8 +1023,29 @@ const WK={};function buildWorker(AV,vc){const AVP={};if(!WK.m){
   lathe([[0,.02],[.052,0],[.05,-.1],[.042,-.21],[.046,-.23],[0,-.235]],cov,el,0,0,0,.95);
   rbox(.06,.085,.032,.014,glove,el,0,-.29,0);rbox(.022,.05,.02,.008,glove,el,sd*-.035,-.27,-.012).rotation.z=sd*.4;
   lathe([[0,.0],[.046,0],[.048,-.05],[0,-.05]],glove,el,0,-.215,0,1);
+  const hg=new THREE.Group();el.add(hg);hg.visible=false;(AVP.heat=AVP.heat||[]).push(hg);const hgm=WK.hg||(WK.hg=S(0xc9cdd1,{metalness:.85,roughness:.3,envMapIntensity:1}));/* 내열장갑(알루미늄 코팅 건틀릿) */
+  lathe([[0,.0],[.06,0],[.064,-.1],[.054,-.13],[0,-.135]],hgm,hg,0,-.12,0,1);rbox(.074,.1,.045,.018,hgm,hg,0,-.3,0);rbox(.03,.06,.028,.01,hgm,hg,sd*-.042,-.28,-.012).rotation.z=sd*.4;
   sh.rotation.z=sd*.08;AVP[sd<0?'armL':'armR']=sh;AVP[sd<0?'elL':'elR']=el;}
  AV.traverse(o=>{if(o.isMesh)o.castShadow=true;});return AVP;}
+/* 보호구 착용 상태를 모델에 반영(미리보기·게임 공용): 안전모·보안경·내열장갑·귀마개·안전화(미착용 시 운동화) */
+const SNK=S(0xd9d9d6,{metalness:0,roughness:.8});
+function applyPPE(A,pp){A.helmet.visible=!!pp.helmet;A.gog.visible=!!pp.goggles;A.ear.visible=!!pp.ear;for(const h of A.heat)h.visible=!!pp.gloves;
+ for(const m of A.shoe){if(!m.userData.m0)m.userData.m0=m.material;m.material=pp.shoes?m.userData.m0:SNK;}}
+/* 보호구 선택 화면 미리보기: 체크하면 바로 입혀 보이고, 착용 효과·미착용 위험을 함께 표시 */
+const PPEFX={helmet:['낙하물·머리 높이 배관 충격 흡수','머리 높이 배관 충돌·낙하물에 무방비 (감점)'],goggles:['스팀·분진·파편·약품 튐으로부터 눈 보호','드레인·벤트 배출 작업 시 눈 화상 위험 (감점)'],
+ gloves:['고온 배관·밸브(180°C) 접촉 화상 방지','뜨거운 밸브·플랜지 만질 때 화상 위험 (감점)'],ear:['고소음(90 dB 이상) 구역 청력 보호','설비 소음에 장시간 노출 — 청력 손상'],shoes:['낙하물·못 관통·미끄럼 방지(안전화)','운동화 — 발등 낙하물·미끄럼에 취약']};
+let PV=null;function ppePreview(){const host=$('ppePv');if(!host)return;
+ if(!PV){try{const c=document.createElement('canvas'),r=new THREE.WebGLRenderer({canvas:c,antialias:true,alpha:true});r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.setPixelRatio(Math.min(devicePixelRatio,2));
+  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xdfe9ff,0x3a3026,.55));const k=new THREE.DirectionalLight(0xfff0dc,1.7);k.position.set(1.5,3,2.5);sc.add(k);const rim=new THREE.DirectionalLight(0x9fc4ff,1.2);rim.position.set(-2,2,-2.5);sc.add(rim);
+  const g=new THREE.Group();sc.add(g);const A=buildWorker(g,0xe2702a);g.traverse(o=>{if(o.isMesh)o.castShadow=false;});const cm=new THREE.PerspectiveCamera(24,128/228,.1,20);cm.position.set(0,1.05,5.2);cm.lookAt(0,.93,0);
+  PV={c,r,sc,g,A,cm,yaw:-.5,drag:null,t:performance.now()};
+  c.addEventListener('pointerdown',e=>{PV.drag=e.clientX;c.setPointerCapture(e.pointerId);});c.addEventListener('pointermove',e=>{if(PV.drag!=null){PV.yaw+=(e.clientX-PV.drag)*.012;PV.drag=e.clientX;}});c.addEventListener('pointerup',()=>PV.drag=null);
+  const loop=t=>{const h=PV.c.parentNode;if(h&&h.isConnected&&!ST.started&&h.offsetParent){const dt=Math.min(.05,(t-PV.t)/1000);if(PV.drag==null)PV.yaw+=dt*.5;PV.t=t;
+    const W=h.clientWidth,H=h.clientHeight;if(PV.c.width!==Math.round(W*PV.r.getPixelRatio())){PV.r.setSize(W,H,false);PV.cm.aspect=W/H;PV.cm.updateProjectionMatrix();}
+    const pp={};document.querySelectorAll('#ppe input').forEach(i=>pp[i.value]=i.checked);applyPPE(PV.A,pp);PV.g.rotation.y=PV.yaw;PV.r.render(PV.sc,PV.cm);}else PV.t=t;requestAnimationFrame(loop);};requestAnimationFrame(loop);}catch(e){PV=null;host.style.display='none';}}
+ if(PV)host.appendChild(PV.c);
+ const fx=()=>{const el=$('ppeFx');if(!el)return;el.innerHTML=[...document.querySelectorAll('#ppe input')].map(i=>{const f=PPEFX[i.value];return f?`<div class="${i.checked?'ok':'no'}">${i.checked?'✔':'✖'} <b>${PPE[i.value]}</b> — ${i.checked?f[0]:f[1]}</div>`:'';}).join('');};
+ document.querySelectorAll('#ppe input').forEach(i=>i.addEventListener('change',fx));fx();}
 const NPCS=[];function npc(vest){const g=new THREE.Group();NPCS.push(g);g.userData.ph=Math.random()*6;g.userData.p=buildWorker(g,vest||0xe2702a);return g;}
 const lying=(g,x,z)=>{g.rotation.set(0,0,Math.PI/2);g.position.set(x,.16,z);return g;};
 /* 사례 구역 바닥 */
@@ -1927,10 +1974,10 @@ function renderDetail(id){const m=ALL().find(x=>x.id===id);$('hub').onclick=null
  ${m.lessons.length?`<h4>핵심 교훈</h4><ul class="les">${m.lessons.map(l=>`<li>${l}</li>`).join('')}</ul>`:''}
  ${m.id==='cv'?`<h4>현장 규칙</h4><p class="small" style="margin:0">크레인 인양물 아래와 붉은 작업 반경 출입 금지 · 계단은 핸드레일 잡고(H) · 전·후단 차단 없이 제어밸브 급개폐 금지(스팀 해머링)</p><h4>고장 시나리오</h4><div class="opts" id="scn"><label><input type="radio" name="scn" value="random" checked>무작위(추천)</label>${Object.entries(FAULTS).map(([k,v])=>`<label><input type="radio" name="scn" value="${k}">${v}</label>`).join('')}</div>`:''}
  <h4>훈련 방식</h4><div class="opts"><label><input type="checkbox" id="hard">실전 모드 (목표 화살표·힌트 없이 · 평가용)</label></div>
- <h4>기본 보호구</h4><div class="opts" id="ppe">${Object.entries(PPE).map(([k,v])=>`<label><input type="checkbox" value="${k}" ${k==='helmet'||k==='shoes'?'checked':''}>${v}</label>`).join('')}</div>
+ <h4>기본 보호구</h4><div class="ppeRow"><div id="ppePv" title="드래그해서 돌려보기"></div><div style="flex:1;min-width:0"><div class="opts" id="ppe">${Object.entries(PPE).map(([k,v])=>`<label><input type="checkbox" value="${k}" ${k==='helmet'||k==='shoes'?'checked':''}>${v}</label>`).join('')}</div><div id="ppeFx"></div></div></div>
  ${srcHTML(m)}<p class="small" style="margin-top:12px">PC: W A S D 이동, 드래그로 둘러보기, 클릭으로 작업 · 휴대폰: 왼쪽 조이스틱, 드래그, 탭</p>
  <button class="pri" id="bStart" style="width:100%;min-height:48px;margin-top:6px">현장 진입 (훈련)</button>${RP[m.id]?'<button id="bReplay" style="width:100%;min-height:44px;margin-top:8px">사고 상황 재현 보기</button>':''}`;
- $('bBack').onclick=renderHub;$('bStart').onclick=()=>startMode(m);if($('bReplay'))$('bReplay').onclick=()=>startMode(m,true);$('brief').scrollTop=0;$('hub').scrollTop=0;}
+ ppePreview();$('bBack').onclick=renderHub;$('bStart').onclick=()=>startMode(m);if($('bReplay'))$('bReplay').onclick=()=>startMode(m,true);$('brief').scrollTop=0;$('hub').scrollTop=0;}
 let HUM=null,MUTE=false;
 function startHum(){try{if(!AC||HUM)return;const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();o.type='sawtooth';o.frequency.value=48;o2.type='triangle';o2.frequency.value=97;f.type='lowpass';f.frequency.value=160;g.gain.value=MUTE?0:.03;o.connect(f);o2.connect(f);f.connect(g);g.connect(AC.destination);o.start();o2.start();HUM=g;}catch(e){}}
 /* 성능: 다른 사고 현장(80 m 간격)은 숨기고, 아주 작은 부품(볼트·너트 등)은 그림자를 드리우지 않게 */
@@ -1994,7 +2041,7 @@ function placeCam(now,dt,fy,rdt){const eyeY=P.eye+fy;
  AVS.ph+=AVS.v*dt*3.1;const k=Math.min(1,AVS.v/2),sw=Math.sin(AVS.ph)*k*.6,br=Math.sin(now/900)*.012;
  AVP.legL.rotation.x=sw;AVP.legR.rotation.x=-sw;AVP.kneeL.rotation.x=-Math.max(0,-Math.cos(AVS.ph))*k*.9;AVP.kneeR.rotation.x=-Math.max(0,Math.cos(AVS.ph))*k*.9;AVP.armL.rotation.x=-sw*.75;AVP.armR.rotation.x=sw*.75;AVP.elL.rotation.x=AVP.elR.rotation.x=.25+k*.3;
  AVP.torso.position.y=.93+Math.abs(Math.cos(AVS.ph))*k*.035+br;AVP.torso.rotation.x=k*.06;AVP.torso.rotation.y=-sw*.12;
- AVP.helmet.visible=!!ST.ppe.helmet;AV.position.set(P.x,fy+(ST.onStair?.02:0),P.z);AV.rotation.y=P.yaw;
+ applyPPE(AVP,ST.ppe);AV.position.set(P.x,fy+(ST.onStair?.02:0),P.z);AV.rotation.y=P.yaw;
  if(ST.ended&&ST.fallA>0){AVS.fall=Math.min(1,AVS.fall+dt*2.5);}AV.rotation.x=-AVS.fall*Math.PI/2;AV.position.y+=AVS.fall*.15;
  AV.visible=ST.started&&(TP||!!CINE);
  /* 시네마틱 인트로 */
