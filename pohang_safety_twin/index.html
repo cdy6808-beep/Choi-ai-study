@@ -186,14 +186,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:5px 0;border
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/SAOShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/DepthLimitedBlurShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/UnpackDepthRGBAShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/SAOPass.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -220,7 +215,7 @@ const PPE={helmet:'안전모',goggles:'보안경',gloves:'내열장갑',ear:'귀
 const view=$('view');
 const R=new THREE.WebGLRenderer({antialias:!coarse,powerPreference:'high-performance'});
 R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.84;
-R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;/* 그림자는 프레임당 1회만(후처리·썸네일이 여러 번 렌더해도) */
 view.appendChild(R.domElement);
 let hiQ=!coarse,POST=null;
 const scene=new THREE.Scene();
@@ -263,7 +258,10 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(160,32,16),new THREE.ShaderMat
  vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'uniform vec3 top;uniform vec3 hor;uniform vec3 sd;uniform float lin,sc;varying vec3 vD;void main(){float h=clamp(vD.y,0.,1.);float s=max(dot(vD,sd),0.);vec3 hc=hor*mix(vec3(.82,.9,1.03),vec3(1.42,1.13,.8),clamp(pow(s,5.)*sc,0.,1.));vec3 c=mix(hc,top,smoothstep(.0,.6,pow(h,.8)));c+=vec3(1.,.82,.55)*(pow(s,900.)*3.+pow(s,60.)*.35*sc+pow(s,8.)*.12*sc);if(lin>.5)c=pow(c,vec3(2.2));gl_FragColor=vec4(c,1.);}'}));
 sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
-const setQ=()=>{R.setPixelRatio(hiQ?Math.min(devicePixelRatio,2):1);sun.shadow.mapSize.set(hiQ?3072:1024,hiQ?3072:1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}size();document.body.classList.toggle('post',!!POST&&hiQ);};
+/* 화질: 기본 해상도 × 동적 배율(DYN, 프레임이 느리면 자동으로 낮추고 여유 있으면 올림). 저화질에서도 색보정 후처리는 유지 */
+let DYN=1;const basePR=()=>hiQ?Math.min(devicePixelRatio,2):Math.min(devicePixelRatio,1.5);
+const setQ=()=>{R.setPixelRatio(Math.max(.5,basePR()*DYN));sun.shadow.mapSize.set(hiQ?3072:1536,hiQ?3072:1536);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+ if(POST){POST.sao.uni.n.value=hiQ?16:12;POST.rays.enabled=hiQ;POST.bloom.enabled=hiQ;}size();document.body.classList.toggle('post',!!POST);};
 
 /* ---------- 텍스처 ---------- */
 const ctex=(w,h,fn,rep)=>{const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}return t;};
@@ -915,7 +913,7 @@ function frame(now){
  tAcc+=dt;if(tAcc>.25){tAcc=0;TR.push([ST.SP,ST.Ff,ST.OP,ST.x]);if(TR.length>240)TR.shift();drawTrend();rd();syncGas();if(ST.started&&!ST.ended){checkStep();renderMission();const c=$('clock');if(c){const t=(now-ST.t0)/1000|0;c.textContent=`${t/60|0}:${String(t%60).padStart(2,'0')}`;}}if(sel){const p=posOf(sel);if(Math.hypot(P.x-p.x,P.z-p.z)>6)closePanel();}}
  lcdAcc+=dt;if(lcdAcc>.4){lcdAcc=0;drawLCD();if(sel)renderPanelLite();}
  hovAcc+=dt;if(hoverAt&&hovAcc>.08&&!drag){hovAcc=0;const h=pick(hoverAt[0],hoverAt[1]);const id=h&&(ST.ky?h.ud.hid:h.ud.iid);if(id&&!ST.ky&&objOf(id)){hovBox.setFromObject(objOf(id));hovBox.visible=true;}else hovBox.visible=false;R.domElement.style.cursor=id?'pointer':'grab';}
- sky.material.uniforms.lin.value=postOn()?1:0;sky.material.uniforms.hor.value.copy(FOGB);scene.fog.color.copy(FOGB);if(postOn())scene.fog.color.convertSRGBToLinear();if(postOn()){POST.grade.uniforms.time.value=now/1000;updRays();POST.c.render(dt);}else R.render(scene,cam);requestAnimationFrame(frame);}
+ R.shadowMap.needsUpdate=true;sky.material.uniforms.lin.value=postOn()?1:0;sky.material.uniforms.hor.value.copy(FOGB);scene.fog.color.copy(FOGB);if(postOn())scene.fog.color.convertSRGBToLinear();if(postOn()){POST.grade.uniforms.time.value=now/1000;if(hiQ)updRays();POST.c.render(dt);}else R.render(scene,cam);requestAnimationFrame(frame);}
 let liteKey='';function renderPanelLite(){const k=sel+Math.round(ST.Ps*10)+Math.round(ST.Ts)+Object.values(VALVES).map(v=>v.open.toFixed(2)+v.locked).join()+ST.fixed+JSON.stringify([ST.c,ST.eq],(kk,v)=>typeof v==='number'?Math.round(v/2):v);if(k!==liteKey){liteKey=k;renderPanel();}}
 for(let i=0;i<240;i++)TR.push([60,60,62,62]);
 syncMode();drawLCD();requestAnimationFrame(frame);
@@ -1828,11 +1826,36 @@ function updArrow(now){arrow.visible=false;MMT=null;if(!ST.started||ST.ended||ST
 {const seen=new Set();scene.traverse(o=>{const m=o.material;if(!o.isMesh||!m||!m.isMeshStandardMaterial||seen.has(m))return;seen.add(m);if(WEAR.get(m)==='sus'||m===VB||m.normalMap||m.transparent||m.emissiveIntensity>0&&m.emissive&&m.emissive.getHex())return;
  const jac=m.map&&m.map.image===jacketBase.image,con=m.map&&m.map.image===concrete.image;if(con){m.normalMap=DET.cN;m.normalScale=new THREE.Vector2(.9,.9);m.roughnessMap=DET.cR;m.roughness=1;m.needsUpdate=true;return;}m.normalMap=jac?DET.jN:DET.pN;m.normalScale=new THREE.Vector2(jac?.6:.35,jac?.6:.35);if(!jac){m.roughnessMap=DET.pR;}m.needsUpdate=true;});}
 /* ---------- 후처리: SAO(접촉 음영) · 블룸 · 색보정 · 비네트 · 필름 그레인 ---------- */
-function initPost(){try{if(!THREE.EffectComposer||!THREE.SAOPass||!THREE.UnrealBloomPass||!THREE.ShaderPass)return;
+function initPost(){try{if(!THREE.EffectComposer||!THREE.UnrealBloomPass||!THREE.ShaderPass)return;
  const w=AW(),h=AH(),pr=R.getPixelRatio(),gl2=R.capabilities.isWebGL2;
- const rt=gl2?new THREE.WebGLMultisampleRenderTarget(w*pr,h*pr,{format:THREE.RGBAFormat,type:THREE.HalfFloatType}):new THREE.WebGLRenderTarget(w*pr,h*pr,{format:THREE.RGBAFormat});
- const c=new THREE.EffectComposer(R,rt);c.setPixelRatio(pr);c.setSize(w,h);c.addPass(new THREE.RenderPass(scene,cam));
- const sao=new THREE.SAOPass(scene,cam,false,true);Object.assign(sao.params,{saoBias:.6,saoIntensity:.07,saoScale:12,saoKernelRadius:28,saoMinResolution:0,saoBlur:true,saoBlurRadius:7,saoBlurStdDev:3.5,saoBlurDepthCutoff:.015});c.addPass(sao);
+ const rt=new THREE.WebGLRenderTarget(w*pr,h*pr,{format:THREE.RGBAFormat,type:gl2?THREE.HalfFloatType:THREE.UnsignedByteType});
+ const c=new THREE.EffectComposer(R,rt);c.setPixelRatio(pr);c.setSize(w,h);
+ /* 장면 1회 렌더(깊이 텍스처 포함) + 깊이만으로 계산하는 접촉 그림자(SSAO) — 장면을 다시 그리지 않아 휴대폰에서도 켬 */
+ const NS=16,ker=[];for(let i=0;i<NS;i++){const a=i*2.39996,z=(i+.5)/NS,r=Math.sqrt(1-z*z),k=.15+.85*Math.pow((i+1)/NS,2);ker.push(new THREE.Vector3(Math.cos(a)*r*k,Math.sin(a)*r*k,z*k));}
+ const sRT=new THREE.WebGLRenderTarget(w*pr,h*pr,{format:THREE.RGBAFormat,type:gl2?THREE.HalfFloatType:THREE.UnsignedByteType});sRT.depthTexture=new THREE.DepthTexture(w*pr,h*pr);sRT.depthTexture.type=gl2?THREE.UnsignedIntType:THREE.UnsignedShortType;
+ const aoM=new THREE.ShaderMaterial({uniforms:{tC:{value:sRT.texture},tD:{value:sRT.depthTexture},pm:{value:new THREE.Matrix4()},ipm:{value:new THREE.Matrix4()},ker:{value:ker},n:{value:hiQ?16:12},rad:{value:.55},str:{value:1.1},res:{value:new THREE.Vector2(w*pr,h*pr)}},
+  defines:{NS:NS},extensions:{derivatives:true},depthTest:false,depthWrite:false,
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D tC,tD;uniform mat4 pm,ipm;uniform vec3 ker[NS];uniform int n;uniform float rad,str;uniform vec2 res;varying vec2 vUv;
+  vec3 vpos(vec2 u,float d){vec4 p=ipm*vec4(u*2.-1.,d*2.-1.,1.);return p.xyz/p.w;}
+  void main(){float d=texture2D(tD,vUv).r;if(d>=.99999){gl_FragColor=vec4(1.);return;}
+   vec3 P=vpos(vUv,d);vec3 N=normalize(cross(dFdx(P),dFdy(P)));
+   float rn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832;vec3 rv=vec3(cos(rn),sin(rn),0.);
+   vec3 T=normalize(rv-N*dot(rv,N)),B=cross(N,T);float r=rad*clamp(-P.z*.08+.6,.6,1.6),o=0.;float cnt=0.;
+   for(int i=0;i<NS;i++){if(i>=n)break;vec3 sp=P+mat3(T,B,N)*ker[i]*r;vec4 q=pm*vec4(sp,1.);vec2 su=q.xy/q.w*.5+.5;
+    float sd=texture2D(tD,su).r;vec3 S=vpos(su,sd);float rc=smoothstep(0.,1.,r/abs(P.z-S.z));o+=step(sp.z+.03-P.z*.004,S.z)*rc;cnt+=1.;}
+   float ao=1.-o/cnt;ao=mix(1.,pow(ao,1.5),str*(1.-smoothstep(25.,60.,-P.z)));gl_FragColor=vec4(ao,ao,ao,1.);}`});
+ const FSQ=THREE.FullScreenQuad||THREE.Pass.FullScreenQuad,fsq=new FSQ(aoM);
+ /* AO는 절반 해상도로 계산 → 깊이 기준 4탭 블러로 노이즈 제거하며 합성 */
+ const aoRT=new THREE.WebGLRenderTarget(w*pr/2,h*pr/2,{format:THREE.RGBAFormat});
+ const cbM=new THREE.ShaderMaterial({uniforms:{tC:{value:sRT.texture},tD:{value:sRT.depthTexture},tA:{value:aoRT.texture},px:{value:new THREE.Vector2(2/(w*pr),2/(h*pr))}},depthTest:false,depthWrite:false,
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D tC,tD,tA;uniform vec2 px;varying vec2 vUv;
+  void main(){vec3 c=texture2D(tC,vUv).rgb;float d0=texture2D(tD,vUv).r,a=0.,ws=0.;
+   for(int i=0;i<9;i++){vec2 o=vec2(float(i-3*(i/3))-1.,float(i/3)-1.)*px*.75;float d=texture2D(tD,vUv+o).r,wt=1./(1.+abs(d-d0)*4000.);a+=texture2D(tA,vUv+o).r*wt;ws+=wt;}
+   gl_FragColor=vec4(c*(a/ws),1.);}`}),fsq2=new FSQ(cbM);
+ const sao={enabled:hiQ,setSize:(W,H)=>{sRT.setSize(W,H);aoRT.setSize(W/2,H/2);cbM.uniforms.px.value.set(2/W,2/H);sRT.depthTexture.image.width=W;sRT.depthTexture.image.height=H;aoM.uniforms.res.value.set(W,H);},uni:aoM.uniforms};
+ c.addPass(Object.assign(new THREE.Pass(),{needsSwap:false,render(r,wb,rb){r.setRenderTarget(sRT);r.clear();r.render(scene,cam);aoM.uniforms.pm.value.copy(cam.projectionMatrix);aoM.uniforms.ipm.value.copy(cam.projectionMatrixInverse);r.setRenderTarget(aoRT);fsq.render(r);r.setRenderTarget(this.renderToScreen?null:rb);fsq2.render(r);}}));
  const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(w,h),.28,.5,.82);c.addPass(bloom);
  const rays=new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},sp:{value:new THREE.Vector2(.5,.5)},amt:{value:0},asp:{value:w/h}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -1848,14 +1871,14 @@ function initPost(){try{if(!THREE.EffectComposer||!THREE.SAOPass||!THREE.UnrealB
   vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
   void main(){vec2 px=1./res;vec3 c=texture2D(tDiffuse,vUv).rgb;
    vec3 b=(texture2D(tDiffuse,vUv+vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb)*.25;
-   c=max(c+(c-b)*.45,0.);c=srgb(c);
+   float lc=dot(c,vec3(.3,.59,.11)),e=abs(dot(b,vec3(.3,.59,.11))-lc)/(lc+.05);float aa=smoothstep(.18,.5,e);c=mix(max(c+(c-b)*.35,0.),mix(c,b,.5),aa);c=srgb(c);
    float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,mix(1.06,.85,night));c=(c-.5)*1.12+.5;
    c+=vec3(.025,.012,-.02)*smoothstep(.45,1.,l)+vec3(-.015,.0,.02)*(1.-smoothstep(.0,.45,l));
    float v=smoothstep(.9,.28,length((vUv-.5)*vec2(1.15,1.)));c*=mix(.72,1.,v);
    float n=fract(sin(dot(floor(vUv*res)+fract(time*7.)*91.,vec2(12.9898,78.233)))*43758.5453);c+=(n-.5)*mix(.022,.05,night);
    gl_FragColor=vec4(clamp(c,0.,1.),1.);}`});c.addPass(grade);
- POST={c,sao,bloom,grade,rays};document.body.classList.toggle('post',hiQ);}catch(e){POST=null;}}
-const postOn=()=>!!POST&&hiQ;
+ POST={c,sao,bloom,grade,rays};rays.enabled=bloom.enabled=hiQ;document.body.classList.toggle('post',true);}catch(e){POST=null;}}
+const postOn=()=>!!POST;
 const _sv=new THREE.Vector3(),_cf=new THREE.Vector3();
 function updRays(){const r=POST.rays.uniforms;if(sky.material.uniforms.sc.value<.5){r.amt.value=0;return;}cam.getWorldDirection(_cf);const f=_cf.dot(SUND);_sv.copy(cam.position).addScaledVector(SUND,100).project(cam);
  r.sp.value.set(_sv.x*.5+.5,_sv.y*.5+.5);r.asp.value=AW()/AH();r.amt.value=f<=0?0:Math.min(1,f*1.25)*(1-Math.min(1,Math.max(0,Math.hypot(_sv.x,_sv.y)-1.1)/.9));}
@@ -1889,7 +1912,7 @@ const srcHTML=m=>m.src&&m.src.length?`<h4>출처</h4><ul class="src">${m.src.map
 let FIL='전체';const THUMB={};
 function makeThumbs(){try{sky.material.uniforms.lin.value=0;const tc=new THREE.PerspectiveCamera(58,16/9,.1,170),w0=AW(),h0=AH(),pr=R.getPixelRatio();R.setPixelRatio(1);R.setSize(384,216,false);
  for(const m of ALL()){const sx=m.spawn[0],sz=m.spawn[1],g=m.go;tc.position.set(sx+2.5,2.6,sz+1.5);tc.lookAt(g[0],1.1,g[1]-1.5);sky.position.copy(tc.position);
-  sun.position.set(sx+SUND.x*30,SUND.y*30,sz+SUND.z*30);sun.target.position.set(sx,0,sz);sun.target.updateMatrixWorld();MTN.position.set(tc.position.x,0,tc.position.z);scene.fog.color.copy(FOGB);R.render(scene,tc);THUMB[m.id]=R.domElement.toDataURL('image/jpeg',.72);}
+  sun.position.set(sx+SUND.x*30,SUND.y*30,sz+SUND.z*30);sun.target.position.set(sx,0,sz);sun.target.updateMatrixWorld();MTN.position.set(tc.position.x,0,tc.position.z);scene.fog.color.copy(FOGB);R.shadowMap.needsUpdate=true;R.render(scene,tc);THUMB[m.id]=R.domElement.toDataURL('image/jpeg',.72);}
  R.setPixelRatio(pr);R.setSize(w0,h0);size();if(!ST.started&&$('hub').querySelector('.cards'))renderHub();}catch(e){}}
 function renderHub(){const cats=['전체',...new Set(Object.values(CAT))];$('hub').innerHTML=`<h1>포항제철소 안전 디지털 트윈</h1><p>실제 중대재해 사례를 재현한 현장에서, 사고로 이어진 행동을 직접 피하며 절차를 익히는 훈련이에요. 최근 사례부터 정리했어요.</p>
  ${(()=>{const L=ALL(),d=L.filter(m=>best(m.id)!=null);return d.length?`<p class="prog">완료 <b>${d.length}/${L.length}</b> · 평균 <b>${Math.round(d.reduce((a,m)=>a+best(m.id),0)/d.length)}점</b> <button id="bSum" class="chip">결과 요약 복사</button></p>`:'';})()}
@@ -1909,11 +1932,18 @@ function renderDetail(id){const m=ALL().find(x=>x.id===id);$('hub').onclick=null
  $('bBack').onclick=renderHub;$('bStart').onclick=()=>startMode(m);if($('bReplay'))$('bReplay').onclick=()=>startMode(m,true);$('brief').scrollTop=0;$('hub').scrollTop=0;}
 let HUM=null,MUTE=false;
 function startHum(){try{if(!AC||HUM)return;const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();o.type='sawtooth';o.frequency.value=48;o2.type='triangle';o2.frequency.value=97;f.type='lowpass';f.frequency.value=160;g.gain.value=MUTE?0:.03;o.connect(f);o2.connect(f);f.connect(g);g.connect(AC.destination);o.start();o2.start();HUM=g;}catch(e){}}
+/* 성능: 다른 사고 현장(80 m 간격)은 숨기고, 아주 작은 부품(볼트·너트 등)은 그림자를 드리우지 않게 */
+const FAR=[];function cullFar(){const x0=P.x,bb=new THREE.Box3(),sp=new THREE.Sphere();FAR.length=0;
+ for(const o of scene.children){if(!o.visible||o===sky||o.isLight||o.isCamera)continue;bb.setFromObject(o);if(bb.isEmpty())continue;if(bb.max.x<x0-55||bb.min.x>x0+55){o.visible=false;FAR.push(o);}}
+ scene.traverse(o=>{if(!o.isMesh||!o.castShadow)return;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);if(sp.radius<.07)o.castShadow=false;});}
+setInterval(()=>{if(!FAR.length)return;const bb=new THREE.Box3();for(let i=FAR.length-1;i>=0;i--){const o=FAR[i];o.visible=true;bb.setFromObject(o);if(bb.max.x<P.x-55||bb.min.x>P.x+55)o.visible=false;else FAR.splice(i,1);}},1500);
+/* 동적 해상도: 2초 평균 FPS 기준 */
+{let n=0,t0=performance.now();const tick=t=>{n++;if(t-t0>2000){const fps=n*1000/(t-t0);n=0;t0=t;if(ST.started&&!document.hidden&&!/fixq/.test(location.search)){const d=fps<38?-.1:fps>56&&DYN<1?.08:0;if(d){DYN=Math.min(1,Math.max(.7,DYN+d));setQ();}}}requestAnimationFrame(tick);};requestAnimationFrame(tick);}
 function startMode(m,rp){MODE=m;ST.hard=!rp&&!!($('hard')&&$('hard').checked);document.body.classList.toggle('hard',ST.hard);document.body.classList.toggle('caseMode',m.id!=='cv');
  if(m.id==='cv'){const v=document.querySelector('input[name=scn]:checked').value;const ks=Object.keys(FAULTS);ST.fault=v==='random'?ks[Math.random()*4|0]:v;}else{ST.fault='none';}
  ST.eq={meter:false,scba:false,dust:false,chem:false,harness:false,vest:false};
  if(m.night){scene.background.set(0x0b1020);FOGB.set(0x0b1020);scene.fog.near=32;scene.fog.far=0;sky.material.uniforms.sc.value=0;hemi.intensity=.14;hemi.color.set(0x7083b0);hemi.groundColor.set(0x1a1712);sun.intensity=.2;sun.color.set(0x9fb4ff);const u=sky.material.uniforms;u.top.value.set(0x04060d);u.hor.value.set(0x141a2a);u.sd.value.set(0,-1,0);R.toneMappingExposure=1.15;document.body.classList.add('night');scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial&&!o.material.__n){o.material.__n=1;o.material.envMapIntensity*=.12;}});if(POST)POST.grade.uniforms.night.value=1;}ST.dose=0;ST.c=null;if(m.init)m.init();
- P.x=m.spawn[0];P.z=m.spawn[1];P.yaw=0;P.pitch=-.08;$('bGo').textContent=m.id==='cv'?'밸브 앞':'작업 위치';
+ P.x=m.spawn[0];P.z=m.spawn[1];P.yaw=0;P.pitch=-.08;scene.updateMatrixWorld(true);cullFar();$('bGo').textContent=m.id==='cv'?'밸브 앞':'작업 위치';
  document.querySelectorAll('#ppe input').forEach(i=>ST.ppe[i.value]=i.checked);
  if(!ST.ppe.helmet)penalty('helmet',5,'안전모 미착용으로 현장 진입');
  if(!ST.ppe.shoes)penalty('shoes',5,'안전화 미착용으로 현장 진입');
