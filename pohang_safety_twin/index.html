@@ -297,13 +297,21 @@ const DET={};
  const jh=hcan(256,(g,s)=>{for(let y=0;y<s;y++){const v=128+Math.sin(y/s*Math.PI*2*6)*60;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y,s,1);}blobs(g,s,[20],.06);});DET.jN=toN(jh,2.5);
  const gm=hcan(256,(g,s)=>{g.fillStyle='#000';g.fillRect(0,0,s,s);g.fillStyle='#fff';for(let x=0;x<s;x+=16)g.fillRect(x,0,6,s);for(let y=0;y<s;y+=32)g.fillRect(0,y,s,4);});DET.gA=toT(gm);}
 /* ---------- 재질 ---------- */
+/* 배관용 스테인리스 강관(KS D 3576, 304/316) — 헤어라인(길이 방향 연마결) + 용접 이음 한 줄. 원통 UV: u=둘레, v=길이 */
+const susT=(lin)=>{const W=1024,H=8,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ const n=[...Array(W)].map(()=>Math.random()),sm=(k)=>{const o=[];for(let x=0;x<W;x++){let a=0;for(let j=-k;j<=k;j++)a+=n[(x+j+W)%W];o.push(a/(2*k+1));}return o;},lo=sm(40),mid=sm(6);
+ for(let x=0;x<W;x++){const d=Math.abs(x-W*.75),seam=Math.max(0,1-d/5),hz=Math.max(0,1-d/22);
+  let v=lin?(.30+(n[x]-.5)*.16+(mid[x]-.5)*.25+(lo[x]-.5)*.2+seam*.25):(196+(n[x]-.5)*26+(mid[x]-.5)*30+(lo[x]-.5)*24-seam*38);
+  if(lin){v=Math.round(Math.min(1,Math.max(0,v))*255);g.fillStyle=`rgb(${v},${v},${v})`;}
+  else g.fillStyle=`rgb(${v+hz*10|0},${v+hz*4|0},${v-hz*6|0})`;g.fillRect(x,0,1,H);}
+ const t=new THREE.CanvasTexture(c);t.encoding=lin?THREE.LinearEncoding:THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;};
 /* 요소별 실사 마모 대상 표시(재질 → 종류) — 텍스처를 받은 뒤 아래 '요소별 실사 마모'에서 적용 */
 const WEAR=new Map(),wearTag=(m,k)=>(WEAR.set(m,k),m);
 const S=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:.6,roughness:.4,envMapIntensity:.55},o||{}));
 const mat={
  floor:new THREE.MeshStandardMaterial({map:concrete,roughness:1,metalness:0,normalMap:DET.cN,normalScale:new THREE.Vector2(.9,.9),roughnessMap:DET.cR}),
  grate:wearTag(new THREE.MeshStandardMaterial({map:grate,roughness:.72,metalness:.35,alphaMap:DET.gA,alphaTest:.5,side:THREE.DoubleSide,normalMap:DET.pN,normalScale:new THREE.Vector2(.3,.3),envMapIntensity:.4}),'grate'),
- pipe:wearTag(S(0xffffff,{map:paintT('#9aa3a8',40),metalness:.35,roughness:.5}),'pipe'),
+ pipe:wearTag(S(0xffffff,{map:susT(0),roughnessMap:susT(1),metalness:.88,roughness:1,envMapIntensity:1}),'sus'),
  bypass:wearTag(S(0xffffff,{map:paintT('#a19c90',30),metalness:.3,roughness:.55}),'pipe'),
  steel:wearTag(S(0xb9c0c6,{metalness:.8,roughness:.32}),'bare'),
  dark:S(0x4a5158,{metalness:.7,roughness:.45}),
@@ -2047,7 +2055,8 @@ function drawFlare(dt){const day=sky.material.uniforms.sc.value>.5&&ST.started;l
    tread: [1.6, .30, .2,   0, .6, .40, 2.4, 'grate',[.5,.5,.5]],
    crane: [ .6, .20,  1, .40,  0, .65,  .4, 'panel',[.24,.07,.04]],
    tank:  [ .35,.50,1.4, .20,  0, .50,  .3, 'rust', [.30,.30,.31]],
-   bare:  [1.5, .12, .5,   0,  0, .35, .25, 'rust', [.5,.5,.5]]};
+   bare:  [1.5, .12, .5,   0,  0, .35, .25, 'rust', [.5,.5,.5]],
+   sus:   [1.0, .05, .4,   0,  0, .16, .10, 'rust', [.5,.5,.5]]};
   const HN={rust:[.671,.867],panel:[.431,.843],grate:[.261,.405]};
   const VS='varying vec3 vWP,vWN;\n',
    FS=`varying vec3 vWP,vWN;uniform sampler2D wR,wSp,wSt,wH;uniform vec4 wA,wB;uniform vec3 wC;uniform vec2 wN;
