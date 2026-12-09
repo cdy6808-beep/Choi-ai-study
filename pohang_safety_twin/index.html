@@ -1087,13 +1087,13 @@ const lying=(g,x,z)=>{g.rotation.set(0,0,Math.PI/2);g.position.set(x,.16,z);retu
 /* 사례 장면 바닥: 그레이팅 대신 콘크리트 패드(실제 현장 바닥) — 타일 크기를 본 바닥과 맞춤 */
 const PADM={};function padM(w,d){const k=w+'x'+d;if(PADM[k])return PADM[k];const m=mat.floor.clone();
  for(const t of['map','normalMap','roughnessMap'])if(m[t]){const o=m[t];m[t]=o.clone();m[t].repeat.set(o.repeat.x*w/140,o.repeat.y*d/140);m[t].needsUpdate=true;}return PADM[k]=m;}
-function zoneBase(ox,label){
+function zoneBase(ox,label,rk){const RW=rk||26,RH=RW/2-1;/* rk: 뒤쪽 회색 배관 랙 길이(m) */
  mk(new THREE.BoxGeometry(26,.04,20),padM(26,20),ox,.02,0).receiveShadow=true;
  for(const [x,z,w,d] of [[0,10,26,.08],[0,-10,26,.08],[-13,0,.08,20],[13,0,.08,20]])mk(new THREE.BoxGeometry(w,.01,d),mat.yellow,ox+x,.045,z,scene,false);
  mk(new THREE.BoxGeometry(.06,2,.06),mat.dark,ox-9,1,8.6);plate(label,2.6,.5,'#111','#f2b705',ox-9,2.15,8.64);
  for(const [dx,dz,r,h] of [[-22,-32,3,18],[12,-36,2,26],[28,-24,5,8],[-34,-14,4,10]]){mk(new THREE.CylinderGeometry(r,r,h,24),mat.far,ox+dx,h/2,dz,scene,false);mk(new THREE.SphereGeometry(r,20,10,0,Math.PI*2,0,Math.PI/2),mat.far,ox+dx,h,dz,scene,false);}
- for(let x=-12;x<=12;x+=8)mk(new THREE.BoxGeometry(.3,6,.3),mat.beam,ox+x,3,-15);
- mk(cylX(.3,26,16),mat.pipe,ox,5.9,-15);mk(cylX(.2,26,16),mat.bypass,ox,5.3,-15);mk(new THREE.BoxGeometry(26,.25,.3),mat.beam,ox,5.6,-15);}
+ for(const x of RW>=26?[-12,-4,4,12]:[-RH,RH])mk(new THREE.BoxGeometry(.3,6,.3),mat.beam,ox+x,3,-15);
+ mk(cylX(.3,RW,16),mat.pipe,ox,5.9,-15);mk(cylX(.2,RW,16),mat.bypass,ox,5.3,-15);mk(new THREE.BoxGeometry(RW,.25,.3),mat.beam,ox,5.6,-15);}
 const CASES=[];
 const fl=(f,lo,hi)=>Math.max(lo,Math.min(hi,f));
 
@@ -1247,7 +1247,7 @@ const fl=(f,lo,hi)=>Math.max(lo,Math.min(hi,f));
    if(!ST.ended&&P.z<-1.35&&P.z>-2.65&&Math.abs(P.x-BX)>.8){spT=2;fatal('배관을 밟자 배관이 깨져 화학물질이 뿜어져 나왔어요');}}});}
 
 /* ---------- 끼임(설비 가동) 공통: 2025.03 냉연 · 2021.02.08 언로더 ---------- */
-function machineCase(cfg){const ox=cfg.ox,belt=cfg.kind==='belt';zoneBase(ox,cfg.label);
+function machineCase(cfg){const ox=cfg.ox,belt=cfg.kind==='belt';zoneBase(ox,cfg.label,cfg.rack);
  const mG=new THREE.Group();scene.add(mG);const rot=[];let beltTex=null,partG=new THREE.Group();scene.add(partG);
  if(!belt){
   mk(new THREE.BoxGeometry(24,10,.5),new THREE.MeshStandardMaterial({map:paintT(cfg.wall||'#8f989d',40),metalness:.3,roughness:.8}),ox,5,-9);
@@ -1309,7 +1309,7 @@ machineCase({id:'roll',ox:240,kind:'roll',label:'냉연공장 압연 설비',dat
  sum:'포항제철소 냉연공장에서 정비 자회사 포스코PR테크 직원이 수리 작업 중 설비에 끼여 숨졌어요.',
  lessons:['정비 전 운전실에 알리고, 설비를 정지한 뒤 완전히 멈출 때까지 대기','전원 차단기에 개인 자물쇠·태그(LOTO)','기동 시험으로 실제로 움직이지 않는지 확인','회전체 물림점에는 손을 넣지 않고 공구 사용'],
  src:[{t:'세계일보 — 냉연공장 수리 작업 중 설비에 끼여 숨져',u:'https://www.segye.com/newsView/20251121510261'},{t:'뉴시스 — 3월 냉연공장 포스코PR테크 직원 사망',u:'https://mobile.newsis.com/view/NISX20251120_0003411042'}]});
-machineCase({id:'conv',ox:400,kind:'belt',label:'원료부두 언로더 컨베이어',date:'2021.02.08',title:'원료부두 언로더 롤러 교체 중 끼임',tag:'끼임·가동 중 정비',victims:'협력업체 1명 사망',
+machineCase({id:'conv',ox:400,kind:'belt',rack:10,label:'원료부두 언로더 컨베이어',date:'2021.02.08',title:'원료부두 언로더 롤러 교체 중 끼임',tag:'끼임·가동 중 정비',victims:'협력업체 1명 사망',
  partName:'손상된 아이들러 롤러',partAct:'롤러 교체',partStep:'롤러 교체',partHint:'빨간색으로 표시된 손상 롤러를 교체하세요.',
  f1:'벨트가 돌아가는 중에 롤러에 손을 대 끼였어요',f2:'정비 중 설비가 가동돼 언로더와 롤러 사이에 끼였어요',
  sum:'포항제철소 원료부두에서 언로더(배에서 철광석을 퍼 올리는 하역 설비)를 정비하던 협력업체 직원이 컨베이어 벨트의 롤러를 교체하던 중 장비가 가동되면서 언로더와 롤러 사이에 끼여 숨졌어요.',
